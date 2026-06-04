@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "bpm": 122,
+    "beatsPerBar": 4,
+    "secondsPerBeat": 0.491803279,
+    "noteTimeConvention": "beat = clip.startTime + (note.startTime - clip.startMarker)",
+    "limitations": [
+      "No automation envelopes (filter/reverb/etc.) — not exposed in API 1.0.0.",
+      "Single global tempo only; no tempo map.",
+      "Audio tracks carry metadata only; per-stem amplitude needs renderPreFxAudio (separate feature).",
+      "Looping arrangement clips are not loop-expanded (see warnings)."
+    ],
+    "window": {
+      "startBeat": 0,
+      "endBeat": 8,
+      "startSec": 0,
+      "endSec": 3.934426,
+      "durBeats": 8,
+      "durSec": 3.934426
+    }
+  },
+  "tracks": [
+    {
+      "index": 0,
+      "name": "Kick",
+      "type": "midi",
+      "muted": false,
+      "soloed": false,
+      "color": 16711680,
+      "noteCount": 3,
+      "notes": [
+        {
+          "pitch": 36,
+          "velocity": 120,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 100,
+          "beat": 1,
+          "sec": 0.491803,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 127,
+          "beat": 2,
+          "sec": 0.983607,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        }
+      ],
+      "onsets": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "index": 1,
+      "name": "Bass Synth",
+      "type": "midi",
+      "muted": false,
+      "soloed": false,
+      "noteCount": 1,
+      "notes": [
+        {
+          "pitch": 40,
+          "velocity": 90,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 2,
+          "durSec": 0.983607,
+          "clip": "Bass"
+        }
+      ],
+      "onsets": [
+        0
+      ]
+    }
+  ],
+  "cuePoints": [
+    {
+      "name": "Intro",
+      "beat": 0,
+      "sec": 0
+    },
+    {
+      "name": "Drop",
+      "beat": 4,
+      "sec": 1.967213
+    }
+  ],
+  "noteCountTotal": 4,
+  "warnings": [
+    "Track \"Bass Synth\" has looping clip(s); notes are exported once (not loop-expanded). Consolidate the clip in Live for full coverage."
+  ]
+}

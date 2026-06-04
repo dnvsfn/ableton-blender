@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Source maps — never ship these, they contain full source code
+*.map
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Packaged extensions
+*.ablx
+
+# Per-machine Extension Host path
+.env
+
+# macOS
+.DS_Store
+._*
+
+# Logs
+*.log
+
+# Ableton SDK + CLI tarballs — proprietary beta, not redistributed.
+vendor/
+
+# Python cache
+__pycache__/
