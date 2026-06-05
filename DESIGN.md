@@ -130,6 +130,15 @@ portable and re-bakable. Routes are many-to-one / one-to-many.
 
 ## Build order (proposed)
 1. Schema v3 + pure logic (`buildExport`/`applyConfig`/bake-param plumbing) + tests.
+   - **DONE (data model)** — `src/routing.ts` + `src/routing.test.ts` (17 tests).
+     Reuses v2 `buildExport` for windowing; adds sources/targets/routes, rig
+     presets (`bioluminescent_drift`, `generic`), split-by-pitch + synth source
+     generators, `applyRouting` (resolve/dedupe/validate→warn). v2 `blender.ts`
+     stays the live dialog path until step 2 migrates it, so `main` stays green.
+   - **Deferred:** the per-frame envelope sampler (pulse/gate/follow → fcurve
+     values). It must live in the Blender add-on (step 3) and only doubles as a
+     TS preview helper (step 2) — building it now would be unconsumed, so it
+     lands where it's used, mirrored on both sides from the same spec.
 2. Extension: config dialog (v3) + one-click re-export action + persistence + presets.
 3. Blender add-on: N-panel, auto-sync watcher, per-mode bake, non-destructive.
 4. Docs + sample fixture + end-to-end dry run.

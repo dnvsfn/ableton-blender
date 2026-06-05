@@ -1,0 +1,326 @@
+// routing.ts — schema v3, the "model B" routing layer.
+//
+// Where blender.ts (v2) is 1:1 (each MIDI track → one Blender channel), v3 is a
+// router: many SOURCES (tracks, pitch-split lanes, tempo-locked synth signals)
+// feed many TARGETS (named animation-role slots defined by a rig) over ROUTES
+// (source→target edges carrying the shaping). Many-to-one and one-to-many are
+// the whole point — Kick + Pad → Glow, Kick → Glow *and* Cam-shake.
+//
+// This module is PURE (no SDK imports) so it stays unit-testable. It reuses v2's
+// tested windowing: buildExport() does note extraction / sec conversion / cue
+// filtering / warnings, and we transform its per-track output into sources. The
+// Blender add-on bakes each target = combine(its routes' shaped envelopes) from
+// the raw source notes, so the JSON stays portable and re-bakable.
+//
+// See DESIGN.md → "Routing model (decided: B)" and "JSON contract (schema v3)".
+import {
+  buildExport,
+  sanitizeChannel,
+  DEFAULT_DECAY_FRAMES,
+  type BuildExportOptions,
+  type ExportCue,
+  type ExportNote,
+  type BlenderExport,
+} from "./blender.js";
+
+export const SCHEMA_VERSION_V3 = 3;
+
+// ---- source / target / route shapes (the v3 JSON contract) -----------------
+
+export type SourceKind = "track" | "split" | "synth";
+
+// Tempo-locked signals that have no notes; the add-on synthesizes them from
+// meta (+ cuePoints for cue-steps). 0→1 sawtooths and a section step function.
+export type SynthKind = "beat-phase" | "bar-phase" | "cue-steps";
+
+export interface ExportSource {
+  id: string; // stable: "track:<name>" | "split:<name>:<pitch>" | "synth:<kind>"
+  kind: SourceKind;
+  trackName?: string; // present for track/split
+  color?: number; // Live packed color, when available (track/split)
+  params?: Record<string, number | string>; // split: {pitch}; synth: {kind}
+  notes: ExportNote[]; // empty for synth
+  onsets: number[]; // sorted absolute beats of note starts
+}
+
+export type CombineMode = "max" | "sum";
+
+export interface ExportTarget {
+  name: string; // role name, e.g. "Glow"
+  slot: string; // VidCtrl custom-prop the rig's drivers read (sanitized/unique)
+  binding?: string; // hint for humans/rig, e.g. "emission"
+  outputRange: [number, number]; // map the shaped signal into a usable range
+  combine: CombineMode; // how multiple incoming routes are merged
+}
+
+export type RouteMode = "pulse" | "gate" | "follow";
+export type FollowProp = "pitch" | "velocity";
+export type Polyphony = "max" | "sum" | "count";
+
+export interface ExportRoute {
+  source: string; // source id
+  target: string; // target name
+  mode: RouteMode;
+  follow?: FollowProp; // only meaningful for mode "follow"
+  attack: number; // frames
+  decay: number; // frames (release time for gate)
+  polyphony: Polyphony; // chord aggregation
+  velocitySensitive: boolean; // does velocity modulate the peak
+}
+
+export interface BlenderExportV3 {
+  schemaVersion: number; // 3
+  meta: BlenderExport["meta"]; // identical meta block to v2
+  sources: ExportSource[];
+  targets: ExportTarget[];
+  routes: ExportRoute[];
+  cuePoints: ExportCue[];
+  warnings: string[];
+}
+
+// ---- rig presets -----------------------------------------------------------
+
+// A target as authored in a rig preset (slot may be omitted → derived from name).
+export interface TargetSpec {
+  name: string;
+  slot?: string;
+  binding?: string;
+  outputRange: [number, number];
+  combine: CombineMode;
+}
+
+export interface RigPreset {
+  id: string;
+  name: string;
+  targets: TargetSpec[];
+}
+
+// The bioluminescent_drift rig — the first real consumer. Slot names match the
+// VidCtrl custom props the Blender drivers already read (glow = gbase + kick*…).
+export const RIG_BIOLUMINESCENT_DRIFT: RigPreset = {
+  id: "bioluminescent_drift",
+  name: "Bioluminescent Drift",
+  targets: [
+    { name: "Glow", slot: "Glow", binding: "emission", outputRange: [0.2, 1.0], combine: "max" },
+    { name: "Population", slot: "Population", binding: "scale-gate", outputRange: [0, 1], combine: "sum" },
+    { name: "Hue", slot: "Hue", binding: "hue", outputRange: [0, 1], combine: "max" },
+    { name: "Drift", slot: "Drift", binding: "offset", outputRange: [0, 1], combine: "max" },
+    { name: "Cam-shake", slot: "CamShake", binding: "camera", outputRange: [0, 1], combine: "max" },
+  ],
+};
+
+// A neutral starting point for a brand-new rig.
+export const RIG_GENERIC: RigPreset = {
+  id: "generic",
+  name: "Generic",
+  targets: [
+    { name: "Glow", slot: "Glow", binding: "emission", outputRange: [0, 1], combine: "max" },
+    { name: "Motion", slot: "Motion", binding: "offset", outputRange: [0, 1], combine: "max" },
+  ],
+};
+
+export const RIG_PRESETS: RigPreset[] = [RIG_BIOLUMINESCENT_DRIFT, RIG_GENERIC];
+
+export function findRig(id: string): RigPreset | undefined {
+  return RIG_PRESETS.find((r) => r.id === id);
+}
+
+// Catalog of synth source kinds (for the dialog's source picker).
+export const SYNTH_KINDS: { kind: SynthKind; label: string }[] = [
+  { kind: "beat-phase", label: "Beat phase (0→1 per beat)" },
+  { kind: "bar-phase", label: "Bar phase (0→1 per bar)" },
+  { kind: "cue-steps", label: "Cue steps (section index)" },
+];
+
+// ---- route shaping defaults ------------------------------------------------
+
+export const DEFAULT_ROUTE: Omit<ExportRoute, "source" | "target"> = {
+  mode: "pulse",
+  attack: 0,
+  decay: DEFAULT_DECAY_FRAMES,
+  polyphony: "max",
+  velocitySensitive: true,
+};
+
+// Fill a partial route (e.g. straight from the dialog / persisted JSON) with the
+// defaults above, dropping `follow` unless the mode actually uses it.
+export function normalizeRoute(r: Partial<ExportRoute> & { source: string; target: string }): ExportRoute {
+  const mode = r.mode ?? DEFAULT_ROUTE.mode;
+  const route: ExportRoute = {
+    source: r.source,
+    target: r.target,
+    mode,
+    attack: r.attack ?? DEFAULT_ROUTE.attack,
+    decay: r.decay !== undefined && r.decay > 0 ? r.decay : DEFAULT_ROUTE.decay,
+    polyphony: r.polyphony ?? DEFAULT_ROUTE.polyphony,
+    velocitySensitive: r.velocitySensitive ?? DEFAULT_ROUTE.velocitySensitive,
+  };
+  if (mode === "follow") route.follow = r.follow ?? "pitch";
+  return route;
+}
+
+// ---- source ids ------------------------------------------------------------
+
+export const sourceId = {
+  track: (name: string) => `track:${name}`,
+  split: (name: string, pitch: number) => `split:${name}:${pitch}`,
+  synth: (kind: SynthKind) => `synth:${kind}`,
+};
+
+// ---- base export: raw track sources from the window ------------------------
+
+export interface BaseExport {
+  meta: BlenderExport["meta"];
+  trackSources: ExportSource[]; // one per MIDI track with notes in window
+  cuePoints: ExportCue[];
+  warnings: string[];
+}
+
+// Build the base data the dialog routes from: reuse v2 buildExport for all the
+// tested windowing, then expose each MIDI track (that has notes) as a source.
+export function buildBaseExport(opts: BuildExportOptions): BaseExport {
+  const v2 = buildExport(opts);
+  const trackSources: ExportSource[] = v2.tracks
+    .filter((t) => t.type === "midi" && t.noteCount > 0)
+    .map((t) => ({
+      id: sourceId.track(t.name),
+      kind: "track" as const,
+      trackName: t.name,
+      ...(t.color !== undefined ? { color: t.color } : {}),
+      notes: t.notes,
+      onsets: t.onsets,
+    }));
+  return { meta: v2.meta, trackSources, cuePoints: v2.cuePoints, warnings: v2.warnings };
+}
+
+// Derive a single-pitch lane from a track source (e.g. one drum-rack pad).
+export function splitByPitch(track: ExportSource, pitch: number): ExportSource {
+  const notes = track.notes.filter((n) => n.pitch === pitch);
+  return {
+    id: sourceId.split(track.trackName ?? track.id, pitch),
+    kind: "split",
+    ...(track.trackName !== undefined ? { trackName: track.trackName } : {}),
+    ...(track.color !== undefined ? { color: track.color } : {}),
+    params: { pitch },
+    notes,
+    onsets: [...new Set(notes.map((n) => n.beat))].sort((a, b) => a - b),
+  };
+}
+
+// A note-less, tempo-locked source the add-on synthesizes at bake time.
+export function synthSource(kind: SynthKind): ExportSource {
+  return { id: sourceId.synth(kind), kind: "synth", params: { kind }, notes: [], onsets: [] };
+}
+
+// ---- routing: assemble the final v3 export ---------------------------------
+
+export interface RoutingConfig {
+  rig: string; // rig preset id (for recall/labeling)
+  targets: TargetSpec[]; // resolved target list (rig defaults + user edits)
+  routes: (Partial<ExportRoute> & { source: string; target: string })[];
+}
+
+// Resolve a route's source id against the base tracks, materializing split /
+// synth sources on demand. Returns null (with a reason) for an unresolvable id.
+function resolveSource(
+  id: string,
+  trackByName: Map<string, ExportSource>,
+): { source: ExportSource } | { error: string } {
+  if (id.startsWith("track:")) {
+    const name = id.slice("track:".length);
+    const t = trackByName.get(name);
+    return t ? { source: t } : { error: `unknown track "${name}"` };
+  }
+  if (id.startsWith("split:")) {
+    // split:<name>:<pitch> — name may itself contain ':', pitch is the last seg.
+    const rest = id.slice("split:".length);
+    const cut = rest.lastIndexOf(":");
+    const name = cut >= 0 ? rest.slice(0, cut) : rest;
+    const pitch = Number(cut >= 0 ? rest.slice(cut + 1) : NaN);
+    const t = trackByName.get(name);
+    if (!t) return { error: `split of unknown track "${name}"` };
+    if (!Number.isInteger(pitch)) return { error: `bad split pitch in "${id}"` };
+    return { source: splitByPitch(t, pitch) };
+  }
+  if (id.startsWith("synth:")) {
+    const kind = id.slice("synth:".length) as SynthKind;
+    if (!SYNTH_KINDS.some((s) => s.kind === kind)) return { error: `unknown synth "${kind}"` };
+    return { source: synthSource(kind) };
+  }
+  return { error: `unrecognized source id "${id}"` };
+}
+
+// Produce the final v3 export. Emits only the sources and targets actually
+// referenced by (valid) routes — no dangling nodes. Routes whose source or
+// target can't be resolved are dropped with a warning rather than failing.
+export function applyRouting(base: BaseExport, config: RoutingConfig): BlenderExportV3 {
+  const warnings = [...base.warnings];
+  const trackByName = new Map(base.trackSources.map((s) => [s.trackName!, s]));
+
+  // Resolve target specs into emitted targets, with unique sanitized slots.
+  const usedSlots = new Set<string>();
+  const targetByName = new Map<string, ExportTarget>();
+  for (const spec of config.targets) {
+    if (targetByName.has(spec.name)) {
+      warnings.push(`Duplicate target "${spec.name}" ignored.`);
+      continue;
+    }
+    targetByName.set(spec.name, {
+      name: spec.name,
+      slot: sanitizeChannel(spec.slot ?? spec.name, usedSlots),
+      ...(spec.binding !== undefined ? { binding: spec.binding } : {}),
+      outputRange: spec.outputRange,
+      combine: spec.combine,
+    });
+  }
+
+  const sourcesById = new Map<string, ExportSource>();
+  const routes: ExportRoute[] = [];
+  const usedTargets = new Set<string>();
+
+  for (const raw of config.routes) {
+    const target = targetByName.get(raw.target);
+    if (!target) {
+      warnings.push(`Route dropped: target "${raw.target}" is not defined by the rig.`);
+      continue;
+    }
+    const resolved = resolveSource(raw.source, trackByName);
+    if ("error" in resolved) {
+      warnings.push(`Route dropped: ${resolved.error}.`);
+      continue;
+    }
+    const src = resolved.source;
+    if (src.kind !== "synth" && src.notes.length === 0) {
+      warnings.push(`Route dropped: source "${src.id}" has no notes in the window.`);
+      continue;
+    }
+    sourcesById.set(src.id, src);
+    usedTargets.add(target.name);
+    routes.push(normalizeRoute({ ...raw, source: src.id, target: target.name }));
+  }
+
+  return {
+    schemaVersion: SCHEMA_VERSION_V3,
+    meta: base.meta,
+    sources: [...sourcesById.values()],
+    // Keep only targets that actually receive a route, in their configured order.
+    targets: config.targets
+      .map((s) => targetByName.get(s.name))
+      .filter((t): t is ExportTarget => !!t && usedTargets.has(t.name)),
+    routes,
+    cuePoints: base.cuePoints,
+    warnings,
+  };
+}
+
+// One-line human summary for the log.
+export function summarizeV3(exp: BlenderExportV3): string {
+  const bars = exp.meta.beatsPerBar
+    ? (exp.meta.window.durBeats / exp.meta.beatsPerBar).toFixed(1)
+    : "?";
+  return (
+    `${exp.routes.length} route(s): ${exp.sources.length} source(s) → ` +
+    `${exp.targets.length} target(s), ${exp.cuePoints.length} cue(s) — ` +
+    `${bars} bars / ${exp.meta.window.durSec.toFixed(1)}s @ ${exp.meta.bpm} BPM`
+  );
+}
