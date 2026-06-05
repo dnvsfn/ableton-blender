@@ -1,7 +1,7 @@
 """Import an Ableton → Blender JSON export and bake audio-reactive driver
-channels onto a `VidCtrl` empty.
+channels onto a `MusicCtrl` empty.
 
-For each MIDI track with notes, this creates a custom property on the VidCtrl
+For each MIDI track with notes, this creates a custom property on the MusicCtrl
 empty (named after the track) and bakes an impulse-with-exponential-decay
 envelope: every note onset spikes the channel to (velocity / 127), then it
 decays over `decay_frames`. Retriggers take the max, so fast hits don't dip.
@@ -28,7 +28,7 @@ import sys
 # ---- defaults (overridable via CLI args after `--`) ------------------------
 CONFIG = {
     "json": "",            # path to latest.json (required if no --json)
-    "empty": "VidCtrl",    # name of the control empty (created if missing)
+    "empty": "MusicCtrl",    # name of the control empty (created if missing)
     "fps": 0,              # 0 = use the scene's current fps
     "frame_start": 1,      # window start lands on this frame
     "decay": 8.0,          # decay time constant (tau) in frames
@@ -170,7 +170,7 @@ def main():
             if peak > peaks.get(key, 0.0):
                 peaks[key] = peak
         pk = bake_channel(obj, prop, peaks, frame_start, frame_end, tau)
-        print(f"[ableton-blender]   '{track['name']}' → VidCtrl[\"{prop}\"]  "
+        print(f"[ableton-blender]   '{track['name']}' → MusicCtrl[\"{prop}\"]  "
               f"({track['noteCount']} notes, peak {pk:.2f})")
 
     # Cue points → timeline markers.

@@ -47,7 +47,7 @@ export type CombineMode = "max" | "sum";
 
 export interface ExportTarget {
   name: string; // role name, e.g. "Glow"
-  slot: string; // VidCtrl custom-prop the rig's drivers read (sanitized/unique)
+  slot: string; // MusicCtrl custom-prop the rig's drivers read (sanitized/unique)
   binding?: string; // hint for humans/rig, e.g. "emission"
   outputRange: [number, number]; // map the shaped signal into a usable range
   combine: CombineMode; // how multiple incoming routes are merged
@@ -95,11 +95,12 @@ export interface RigPreset {
   targets: TargetSpec[];
 }
 
-// The bioluminescent_drift rig — the first real consumer. Slot names match the
-// VidCtrl custom props the Blender drivers already read (glow = gbase + kick*…).
-export const RIG_BIOLUMINESCENT_DRIFT: RigPreset = {
-  id: "bioluminescent_drift",
-  name: "Bioluminescent Drift",
+// A particle/VFX rig — the bundled example for a typical audio-reactive scene.
+// Each slot is a MusicCtrl custom prop the rig's Blender drivers read
+// (e.g. glow = gbase + kick * beat_pulse).
+export const RIG_PARTICLE_VFX: RigPreset = {
+  id: "particle-vfx",
+  name: "Particle / VFX",
   targets: [
     { name: "Glow", slot: "Glow", binding: "emission", outputRange: [0.2, 1.0], combine: "max" },
     { name: "Population", slot: "Population", binding: "scale-gate", outputRange: [0, 1], combine: "sum" },
@@ -119,7 +120,7 @@ export const RIG_GENERIC: RigPreset = {
   ],
 };
 
-export const RIG_PRESETS: RigPreset[] = [RIG_BIOLUMINESCENT_DRIFT, RIG_GENERIC];
+export const RIG_PRESETS: RigPreset[] = [RIG_PARTICLE_VFX, RIG_GENERIC];
 
 export function findRig(id: string): RigPreset | undefined {
   return RIG_PRESETS.find((r) => r.id === id);

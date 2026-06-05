@@ -29,7 +29,7 @@ Make the purpose explicit in-product (decided):
 - **Blender — auto-sync add-on (N-panel):** Auto-sync toggle (timer watches
   `latest.json` mtime → re-bake on change), "Sync now", status line, path field
   (defaults to the canonical path, set once).
-- **Non-destructive:** re-bake clears & rewrites fcurves on `VidCtrl` channels
+- **Non-destructive:** re-bake clears & rewrites fcurves on `MusicCtrl` channels
   *by name*; wired drivers (`glow = gbase + kick*…`) survive untouched. Frame
   range auto-fits the window.
 - **Canonical path:** `<storageDirectory>/blender-exports/latest.json` — extension
@@ -44,9 +44,9 @@ The dialog is a **router**, not a 1:1 namer. Three object types:
 
 - **Source** = a MIDI track (or a split-by-pitch lane, or a synth source like
   beat-phase). Produces a shaped signal.
-- **Target** = a **named animation-role slot defined by the rig** — e.g. for
-  bioluminescent_drift: `Glow`, `Population`, `Hue`, `Drift`, `Cam-shake`. Each
-  target bakes to `VidCtrl["<target>"]`; the rig's Blender drivers consume those
+- **Target** = a **named animation-role slot defined by the rig** — e.g. the
+  particle-vfx rig: `Glow`, `Population`, `Hue`, `Drift`, `Cam-shake`. Each
+  target bakes to `MusicCtrl["<target>"]`; the rig's Blender drivers consume those
   slots, **wired once per rig**. So the add-on stays generic (bake a signal into
   a named prop) and Blender still owns the final visual wiring — but the name now
   means something, and routing is a real choice.
@@ -57,7 +57,7 @@ Routing is **not 1:1**: a target may receive **many** sources (Kick + Pad →
 targets (Kick → `Glow` *and* `Cam-shake`). That many-to-one / one-to-many is what
 the patch cables express — the reason the patchbay exists.
 
-A **rig preset** defines its target list (+ each target's `VidCtrl` slot, default
+A **rig preset** defines its target list (+ each target's `MusicCtrl` slot, default
 output range, combine mode) and remembers the routes. Targets are added/edited in
 a "+ Add target" affordance; new rigs start from a default target set.
 
@@ -91,7 +91,7 @@ Set in the Live dialog, travels in JSON as **defaults the add-on may override**:
 ## Config dialog (v6 — two-pane router)
 
 Header (purpose cues) · File name + **Rig preset** (recall a rig: its targets,
-their `VidCtrl` bindings, and the saved routes). Two panes:
+their `MusicCtrl` bindings, and the saved routes). Two panes:
 
 - **Left — sources & route shaping:** track list (dot + name + onset meter +
   source jack); selecting a track/route reveals its shaping — Mode, Shape
@@ -118,21 +118,21 @@ dirty "re-export" indicator.
 - `sources[]`: `{ id, kind: track|split|synth, trackName?, color?, params?,
   notes[] (pitch, velocity, beat, sec, durBeats, durSec), onsets[] }` — the raw
   signal; the add-on bakes from this.
-- `targets[]`: `{ name, slot (VidCtrl prop), binding? (hint, e.g. "emission"),
+- `targets[]`: `{ name, slot (MusicCtrl prop), binding? (hint, e.g. "emission"),
   outputRange:[min,max], combine: max|sum }`.
 - `routes[]`: `{ source: id, target: name, mode, attack, decay, polyphony,
   velocitySensitive }` — one source→target edge with its shaping.
 - `cuePoints[]`, `warnings[]`.
 
 The add-on bakes each target = `combine(` its routes' shaped envelopes `)` →
-`VidCtrl[target.slot]`, computed from raw source notes — so the export stays
+`MusicCtrl[target.slot]`, computed from raw source notes — so the export stays
 portable and re-bakable. Routes are many-to-one / one-to-many.
 
 ## Build order (proposed)
 1. Schema v3 + pure logic (`buildExport`/`applyConfig`/bake-param plumbing) + tests.
    - **DONE (data model)** — `src/routing.ts` + `src/routing.test.ts` (17 tests).
      Reuses v2 `buildExport` for windowing; adds sources/targets/routes, rig
-     presets (`bioluminescent_drift`, `generic`), split-by-pitch + synth source
+     presets (`particle-vfx`, `generic`), split-by-pitch + synth source
      generators, `applyRouting` (resolve/dedupe/validate→warn). v2 `blender.ts`
      stays the live dialog path until step 2 migrates it, so `main` stays green.
    - **Deferred:** the per-frame envelope sampler (pulse/gate/follow → fcurve

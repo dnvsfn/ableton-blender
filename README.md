@@ -6,7 +6,7 @@ cue points — straight from the **source of truth (the MIDI)** rather than from
 FFT analysis of a bounced WAV.
 
 Pairs with `blender/import_live_export.py`, which bakes the export into
-audio-reactive driver channels on a `VidCtrl` empty.
+audio-reactive driver channels on a `MusicCtrl` empty.
 
 > **Status (2026-06-04): design ahead of code.** This README documents the
 > shipped v0.1 (schema v1, 1:1 track→channel export + the run-once importer).
@@ -38,11 +38,11 @@ the grid and each element (kick, bass, lead…) becomes its own clean channel.
    - A dialog confirms counts and shows the absolute output path. The file is
      `…/<storageDirectory>/blender-exports/latest.json` (overwritten each export).
 2. **In Blender:** run `blender/import_live_export.py`, pointing `--json` at that
-   path. It creates/uses a `VidCtrl` empty, adds one custom property per MIDI
+   path. It creates/uses a `MusicCtrl` empty, adds one custom property per MIDI
    track (named after the track), and bakes an impulse-with-exponential-decay
    envelope from the note onsets (peak = velocity / 127, retriggers take the max).
    Cue points become timeline markers.
-3. **Drive your shaders/geometry** from `VidCtrl["<track>"]`, e.g.
+3. **Drive your shaders/geometry** from `MusicCtrl["<track>"]`, e.g.
    `glow = gbase + kick * beat_pulse`.
 
 ```bash
@@ -75,7 +75,7 @@ These are surfaced in `meta.limitations` so nothing looks silently dropped:
 - **Single global tempo**, no tempo map. Fine for constant-tempo tracks.
 - **Audio tracks = metadata only.** Per-element amplitude envelopes would come
   from `renderPreFxAudio` (a separate, planned feature — the natural next step
-  for audio-reactive jellies).
+  for audio-reactive geometry).
 - **Looping arrangement clips are not loop-expanded** — notes export once and a
   warning is emitted. Consolidate the clip in Live for full coverage.
 

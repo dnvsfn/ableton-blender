@@ -8,7 +8,7 @@ import {
   synthSource,
   sourceId,
   findRig,
-  RIG_BIOLUMINESCENT_DRIFT,
+  RIG_PARTICLE_VFX,
   SCHEMA_VERSION_V3,
   type RoutingConfig,
   type TargetSpec,
@@ -118,20 +118,20 @@ describe("normalizeRoute", () => {
 });
 
 describe("findRig", () => {
-  it("recalls the bioluminescent_drift rig and its target slots", () => {
-    const rig = findRig("bioluminescent_drift");
-    expect(rig).toBe(RIG_BIOLUMINESCENT_DRIFT);
+  it("recalls the particle-vfx rig and its target slots", () => {
+    const rig = findRig("particle-vfx");
+    expect(rig).toBe(RIG_PARTICLE_VFX);
     expect(rig!.targets.map((t) => t.name)).toContain("Glow");
   });
 });
 
 describe("applyRouting", () => {
-  const targets: TargetSpec[] = RIG_BIOLUMINESCENT_DRIFT.targets;
+  const targets: TargetSpec[] = RIG_PARTICLE_VFX.targets;
 
   it("resolves track + split + synth sources referenced by routes", () => {
     const b = drumAndPad();
     const cfg: RoutingConfig = {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [
         { source: sourceId.split("Drums", 36), target: "Glow", mode: "pulse" },
@@ -152,7 +152,7 @@ describe("applyRouting", () => {
   it("emits only targets that actually receive a route, in config order", () => {
     const b = drumAndPad();
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [{ source: sourceId.track("Pad"), target: "Glow" }],
     });
@@ -162,7 +162,7 @@ describe("applyRouting", () => {
   it("merges many sources into one target (many-to-one)", () => {
     const b = drumAndPad();
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [
         { source: sourceId.split("Drums", 36), target: "Glow" },
@@ -176,7 +176,7 @@ describe("applyRouting", () => {
   it("fans one source out to many targets (one-to-many)", () => {
     const b = drumAndPad();
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [
         { source: sourceId.split("Drums", 36), target: "Glow" },
@@ -207,7 +207,7 @@ describe("applyRouting", () => {
   it("drops routes to unknown targets with a warning", () => {
     const b = drumAndPad();
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [{ source: sourceId.track("Pad"), target: "Nope" }],
     });
@@ -218,7 +218,7 @@ describe("applyRouting", () => {
   it("drops routes to unknown / empty sources with a warning", () => {
     const b = drumAndPad();
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [
         { source: sourceId.track("Ghost"), target: "Glow" }, // no such track
@@ -236,7 +236,7 @@ describe("applyRouting", () => {
       tracks: [midiTrack("Loop", [clip([{ pitch: 36, startTime: 0, duration: 1 }], { looping: true })])],
     });
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [{ source: sourceId.track("Loop"), target: "Glow" }],
     });
@@ -246,7 +246,7 @@ describe("applyRouting", () => {
   it("normalizes route shaping (defaults + follow handling)", () => {
     const b = drumAndPad();
     const exp = applyRouting(b, {
-      rig: "bioluminescent_drift",
+      rig: "particle-vfx",
       targets,
       routes: [{ source: sourceId.track("Pad"), target: "Hue", mode: "follow", follow: "velocity" }],
     });

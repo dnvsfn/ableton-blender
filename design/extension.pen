@@ -3032,7 +3032,7 @@
                       "id": "TEb5C",
                       "name": "pv",
                       "fill": "#f0f0f0",
-                      "content": "bioluminescent_drift",
+                      "content": "particle-vfx",
                       "fontFamily": "Inter",
                       "fontSize": 13,
                       "fontWeight": "normal"
@@ -5715,7 +5715,7 @@
                   "fill": "#9fb6c4",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "In Blender, the auto-sync add-on bakes these into VidCtrl driver channels — flip on Auto-sync once and every re-export updates the animation live.",
+                  "content": "In Blender, the auto-sync add-on bakes these into MusicCtrl driver channels — flip on Auto-sync once and every re-export updates the animation live.",
                   "lineHeight": 1.35,
                   "fontFamily": "Inter",
                   "fontSize": 12,
@@ -7876,7 +7876,8 @@
                           "width": "fill_container",
                           "content": "Bass",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "text",
@@ -7920,7 +7921,8 @@
                           "width": "fill_container",
                           "content": "Hats",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "text",
@@ -7964,7 +7966,8 @@
                           "width": "fill_container",
                           "content": "Lead",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "text",
@@ -8008,7 +8011,8 @@
                           "width": "fill_container",
                           "content": "Pad",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "text",
@@ -8154,7 +8158,8 @@
                           "fill": "#b8b2c4",
                           "content": "Gate",
                           "fontFamily": "Inter",
-                          "fontSize": 12
+                          "fontSize": 12,
+                          "fontWeight": "normal"
                         }
                       ]
                     },
@@ -8180,7 +8185,8 @@
                           "fill": "#b8b2c4",
                           "content": "Follow",
                           "fontFamily": "Inter",
-                          "fontSize": 12
+                          "fontSize": 12,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -8530,7 +8536,8 @@
                               "fill": "#b0a8c0",
                               "content": "bass",
                               "fontFamily": "Inter",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -8554,7 +8561,8 @@
                               "fill": "#b0a8c0",
                               "content": "lead",
                               "fontFamily": "Inter",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -8578,7 +8586,8 @@
                               "fill": "#b0a8c0",
                               "content": "pad",
                               "fontFamily": "Inter",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -9318,7 +9327,8 @@
                           "width": "fill_container",
                           "content": "Bass",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
@@ -9445,7 +9455,8 @@
                           "width": "fill_container",
                           "content": "Hats",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
@@ -9572,7 +9583,8 @@
                           "width": "fill_container",
                           "content": "Lead",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
@@ -9699,7 +9711,8 @@
                           "width": "fill_container",
                           "content": "Pad",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
@@ -9866,7 +9879,7 @@
                           "id": "qWc85",
                           "name": "h",
                           "fill": "#5a646b",
-                          "content": "VidCtrl[glow]",
+                          "content": "MusicCtrl[glow]",
                           "fontFamily": "JetBrains Mono",
                           "fontSize": 10,
                           "fontWeight": "normal"
@@ -9950,7 +9963,8 @@
                               "fill": "#aeb8bf",
                               "content": "Gate",
                               "fontFamily": "Inter",
-                              "fontSize": 12
+                              "fontSize": 12,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -9976,7 +9990,8 @@
                               "fill": "#aeb8bf",
                               "content": "Follow",
                               "fontFamily": "Inter",
-                              "fontSize": 12
+                              "fontSize": 12,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -10774,7 +10789,8 @@
                       "fill": "#c2b29a",
                       "content": "Population",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -10810,7 +10826,8 @@
                       "fill": "#c2b29a",
                       "content": "Hue",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -10846,7 +10863,8 @@
                       "fill": "#c2b29a",
                       "content": "Cam-shake",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -10933,7 +10951,8 @@
                               "fill": "#aeb8bf",
                               "content": "population",
                               "fontFamily": "JetBrains Mono",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -10957,7 +10976,8 @@
                               "fill": "#aeb8bf",
                               "content": "hue",
                               "fontFamily": "JetBrains Mono",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -10981,7 +11001,8 @@
                               "fill": "#aeb8bf",
                               "content": "cam",
                               "fontFamily": "JetBrains Mono",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -11069,7 +11090,7 @@
                           "id": "C5UCW",
                           "name": "c",
                           "fill": "#566069",
-                          "content": "live onset envelope · baked to VidCtrl[\"glow\"]",
+                          "content": "live onset envelope · baked to MusicCtrl[\"glow\"]",
                           "fontFamily": "JetBrains Mono",
                           "fontSize": 10,
                           "fontWeight": "normal"
