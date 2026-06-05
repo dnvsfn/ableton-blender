@@ -3,6 +3,8 @@ import { DEFAULT_DECAY_FRAMES, type BuildExportOptions, type TrackInput } from "
 import {
   applyRouting,
   buildBaseExport,
+  buildDialogContext,
+  resolveTargets,
   normalizeRoute,
   splitByPitch,
   synthSource,
@@ -10,6 +12,7 @@ import {
   findRig,
   RIG_PARTICLE_VFX,
   SCHEMA_VERSION_V3,
+  SYNTH_KINDS,
   type RoutingConfig,
   type TargetSpec,
 } from "./routing.js";
@@ -255,5 +258,65 @@ describe("applyRouting", () => {
     expect(r.follow).toBe("velocity");
     expect(r.decay).toBe(DEFAULT_DECAY_FRAMES);
     expect(r.polyphony).toBe("max");
+  });
+});
+
+describe("resolveTargets", () => {
+  it("fills slot from name and dedupes slots", () => {
+    const out = resolveTargets([
+      { name: "Glow!", outputRange: [0, 1], combine: "max" },
+      { name: "Glow?", outputRange: [0, 1], combine: "max" },
+      { name: "Hue", slot: "Hue", binding: "hue", outputRange: [0, 1], combine: "max" },
+    ]);
+    expect(out.map((t) => t.slot)).toEqual(["Glow", "Glow_2", "Hue"]);
+    expect(out[2]!.binding).toBe("hue");
+  });
+});
+
+describe("buildDialogContext", () => {
+  const base = () => drumAndPad();
+
+  it("defaults to particle-vfx, exposes track + synth sources, computes bars", () => {
+    const ctx = buildDialogContext(base(), { defaultFilename: "latest" });
+    expect(ctx.rig).toBe("particle-vfx");
+    expect(ctx.rigs.map((r) => r.id)).toEqual(["particle-vfx", "generic"]);
+    expect(ctx.targets.map((t) => t.name)).toContain("Glow");
+    // 2 track sources (Drums, Pad) + all synth kinds
+    const trackSrc = ctx.sources.filter((s) => s.kind === "track").map((s) => s.label);
+    expect(trackSrc).toEqual(["Drums", "Pad"]);
+    expect(ctx.sources.filter((s) => s.kind === "synth")).toHaveLength(SYNTH_KINDS.length);
+    expect(ctx.meta.bars).toBe("4"); // 16 beats / 4
+    expect(ctx.windowBeats).toBe(16);
+    expect(ctx.routes).toEqual([]);
+  });
+
+  it("carries a track source's note count, color, and onsets", () => {
+    const ctx = buildDialogContext(base(), { defaultFilename: "latest" });
+    const drums = ctx.sources.find((s) => s.label === "Drums")!;
+    expect(drums.noteCount).toBe(4);
+    expect(drums.color).toBe(0xff0000);
+    expect(drums.onsets).toEqual([0, 1, 2, 4]);
+  });
+
+  it("seeds from a saved config (rig, targets, normalized routes)", () => {
+    const saved: RoutingConfig = {
+      rig: "generic",
+      targets: [{ name: "Glow", slot: "Glow", outputRange: [0, 1], combine: "max" }],
+      routes: [{ source: sourceId.track("Drums"), target: "Glow" }],
+    };
+    const ctx = buildDialogContext(base(), { saved, defaultFilename: "latest", key: "A min" });
+    expect(ctx.rig).toBe("generic");
+    expect(ctx.targets.map((t) => t.name)).toEqual(["Glow"]);
+    expect(ctx.routes[0]!.mode).toBe("pulse"); // normalized default
+    expect(ctx.meta.key).toBe("A min");
+  });
+
+  it("falls back to the default rig when saved rig is unknown", () => {
+    const ctx = buildDialogContext(base(), {
+      saved: { rig: "nope", targets: [], routes: [] },
+      defaultFilename: "latest",
+    });
+    expect(ctx.rig).toBe("particle-vfx");
+    expect(ctx.targets.map((t) => t.name)).toContain("Glow");
   });
 });

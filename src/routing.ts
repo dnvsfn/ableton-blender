@@ -314,6 +314,116 @@ export function applyRouting(base: BaseExport, config: RoutingConfig): BlenderEx
   };
 }
 
+// ---- dialog context (extension → webview contract) ------------------------
+
+// Resolve a rig's TargetSpec[] into emitted targets with unique sanitized
+// slots — the shape both the dialog and applyRouting work with.
+export function resolveTargets(specs: TargetSpec[]): ExportTarget[] {
+  const used = new Set<string>();
+  return specs.map((s) => ({
+    name: s.name,
+    slot: sanitizeChannel(s.slot ?? s.name, used),
+    ...(s.binding !== undefined ? { binding: s.binding } : {}),
+    outputRange: s.outputRange,
+    combine: s.combine,
+  }));
+}
+
+export interface DialogSource {
+  id: string;
+  kind: SourceKind;
+  label: string;
+  trackName?: string;
+  color?: number;
+  noteCount: number;
+  onsets?: number[];
+}
+
+export interface DialogRig {
+  id: string;
+  name: string;
+  targets: ExportTarget[];
+}
+
+export interface DialogContext {
+  meta: { bpm: number; beatsPerBar: number; bars: string; durSec: number; key?: string };
+  defaultFilename: string;
+  windowBeats: number;
+  rigs: DialogRig[];
+  rig: string;
+  targets: ExportTarget[];
+  sources: DialogSource[];
+  routes: ExportRoute[];
+  warnings: string[];
+}
+
+// What the dialog posts back (mirrors RoutingConfig + a filename).
+export interface DialogResult {
+  filename: string;
+  rig: string;
+  targets: ExportTarget[];
+  routes: ExportRoute[];
+}
+
+// Build the context the export dialog renders: track + synth sources, the
+// available rigs, and the saved routing (or rig defaults) to seed it.
+export function buildDialogContext(
+  base: BaseExport,
+  opts: { saved?: RoutingConfig; defaultFilename: string; key?: string },
+): DialogContext {
+  const rigs: DialogRig[] = RIG_PRESETS.map((r) => ({
+    id: r.id,
+    name: r.name,
+    targets: resolveTargets(r.targets),
+  }));
+  const rigId = opts.saved?.rig && findRig(opts.saved.rig) ? opts.saved.rig : RIG_PARTICLE_VFX.id;
+  const rig = findRig(rigId)!;
+  const targets = opts.saved?.targets?.length
+    ? resolveTargets(opts.saved.targets)
+    : resolveTargets(rig.targets);
+
+  const sources: DialogSource[] = [
+    ...base.trackSources.map((s) => ({
+      id: s.id,
+      kind: "track" as const,
+      label: s.trackName ?? s.id,
+      ...(s.trackName !== undefined ? { trackName: s.trackName } : {}),
+      ...(s.color !== undefined ? { color: s.color } : {}),
+      noteCount: s.notes.length,
+      onsets: s.onsets,
+    })),
+    ...SYNTH_KINDS.map((k) => ({
+      id: sourceId.synth(k.kind),
+      kind: "synth" as const,
+      label: k.kind,
+      noteCount: 0,
+      onsets: [] as number[],
+    })),
+  ];
+
+  const bars = base.meta.beatsPerBar
+    ? (base.meta.window.durBeats / base.meta.beatsPerBar).toFixed(0)
+    : "?";
+
+  return {
+    meta: {
+      bpm: base.meta.bpm,
+      beatsPerBar: base.meta.beatsPerBar,
+      bars,
+      durSec: base.meta.window.durSec,
+      ...(opts.key ? { key: opts.key } : {}),
+    },
+    defaultFilename: opts.defaultFilename,
+    windowBeats: base.meta.window.durBeats,
+    rigs,
+    rig: rigId,
+    targets,
+    sources,
+    routes: (opts.saved?.routes ?? []).map(normalizeRoute),
+    warnings: base.warnings,
+  };
+}
+
 // One-line human summary for the log.
 export function summarizeV3(exp: BlenderExportV3): string {
   const bars = exp.meta.beatsPerBar

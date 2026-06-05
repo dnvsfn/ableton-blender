@@ -1,17 +1,16 @@
 // ableton-blender — export an arrangement window as JSON for driving Blender
-// animation (note onsets, velocities, tempo, cue points), with a per-track
-// config dialog (which tracks, channel name, decay).
+// animation (the "model B" router: tracks/synths → animation targets via routes
+// carrying per-route shaping). Two right-click actions on a time selection:
+//   • "Export timing for Blender animation…" — full router dialog.
+//   • "Re-export to Blender (last settings)"  — no dialog; reuse saved routing
+//     + current selection, overwrite latest.json. One click for the sync loop.
 //
-// Flow: right-click a time selection → "Export to Blender (.json)".
-//   1. Scan ALL tracks in the window (so one gesture captures the whole
-//      multitrack), build the export, keep MIDI tracks that have notes.
-//   2. Open the config dialog seeded from the saved config (per-track channel
-//      name + decay + include, remembered across sessions).
-//   3. On Export, apply the chosen config and write <filename>.json to the
-//      sandbox storage dir; persist the config for next time.
+// Flow (configure): scan ALL tracks in the window → buildBaseExport → seed the
+// dialog from the saved routing → applyRouting on the result → write the v3
+// JSON + persist the routing for next time.
 //
-// Musical/serialization logic is pure in ./blender (unit-tested); this file is
-// the thin SDK shell: resolve selection → read → build → dialog → write.
+// Musical/routing logic is pure in ./routing + ./blender (unit-tested); this
+// file is the thin SDK shell: resolve selection → read → build → dialog → write.
 import {
   initialize,
   MidiClip,
@@ -23,16 +22,19 @@ import {
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import {
-  applyConfig,
-  buildExport,
-  summarize,
-  type BlenderExport,
+  type BuildExportOptions,
   type ClipInput,
   type CueInput,
-  type ExportConfig,
-  type TrackConfig,
   type TrackInput,
 } from "./blender.js";
+import {
+  applyRouting,
+  buildBaseExport,
+  buildDialogContext,
+  summarizeV3,
+  type DialogResult,
+  type RoutingConfig,
+} from "./routing.js";
 
 // Injected by build.ts: the dialog HTML with the UI bundle inlined and a
 // `__CTX_JSON__` placeholder we fill per-invocation.
@@ -40,17 +42,8 @@ declare const __INTERFACE_HTML__: string;
 
 const ID = "ableton-blender";
 const OUT_DIR = "blender-exports";
-const CONFIG_FILE = "config.json"; // remembered per-track channel/decay/include
+const CONFIG_FILE = "routing.json"; // remembered rig + targets + routes
 const DEFAULT_FILENAME = "latest";
-
-interface SavedConfig {
-  tracks: Record<string, TrackConfig>;
-}
-
-interface DialogResult {
-  filename: string;
-  tracks: { name: string; include: boolean; channel: string; decay: number }[];
-}
 
 // Live's time signature is global and only exposed per-Scene in API 1.0.0. Seed
 // from the first scene's signature (quarter-note beats per bar); fall back to 4.
@@ -136,14 +129,36 @@ function collectTracks(
   return tracks;
 }
 
-async function loadSavedConfig(dir: string): Promise<SavedConfig> {
+// Build the windowed base export for the current time selection.
+function baseFor(
+  context: ExtensionContext<"1.0.0">,
+  sel: ArrangementSelection,
+): { base: ReturnType<typeof buildBaseExport>; opts: BuildExportOptions } | null {
+  const startBeat = sel.time_selection_start;
+  const endBeat = sel.time_selection_end;
+  if (!(endBeat > startBeat)) {
+    console.error(`[${ID}] empty time selection — nothing to export`);
+    return null;
+  }
+  const opts: BuildExportOptions = {
+    bpm: context.application.song.tempo,
+    beatsPerBar: songBeatsPerBar(context),
+    window: { startBeat, endBeat },
+    tracks: collectTracks(context, startBeat, endBeat),
+    cuePoints: readCuePoints(context),
+  };
+  return { base: buildBaseExport(opts), opts };
+}
+
+async function loadSavedConfig(dir: string): Promise<RoutingConfig | undefined> {
   try {
     const raw = await fs.readFile(path.join(dir, CONFIG_FILE), "utf-8");
-    const parsed = JSON.parse(raw) as SavedConfig;
-    return parsed.tracks ? parsed : { tracks: {} };
+    const parsed = JSON.parse(raw) as RoutingConfig;
+    if (parsed && Array.isArray(parsed.routes) && Array.isArray(parsed.targets)) return parsed;
   } catch {
-    return { tracks: {} };
+    /* no saved config yet */
   }
+  return undefined;
 }
 
 // Sanitize the user-supplied output filename to a bare stem (no path, no ext).
@@ -152,94 +167,53 @@ function safeStem(name: string): string {
   return stem || DEFAULT_FILENAME;
 }
 
-// Build the context the dialog renders, seeding channel/decay/include from the
-// saved config where present.
-function buildDialogContext(exp: BlenderExport, saved: SavedConfig) {
-  return {
-    meta: {
-      bpm: exp.meta.bpm,
-      beatsPerBar: exp.meta.beatsPerBar,
-      bars: exp.meta.beatsPerBar
-        ? (exp.meta.window.durBeats / exp.meta.beatsPerBar).toFixed(1)
-        : "?",
-      durSec: exp.meta.window.durSec,
-    },
-    warnings: exp.warnings,
-    defaultFilename: DEFAULT_FILENAME,
-    tracks: exp.tracks.map((t) => {
-      const s = saved.tracks[t.name];
-      return {
-        index: t.index,
-        name: t.name,
-        type: t.type,
-        noteCount: t.noteCount,
-        channel: s?.channel ?? t.channel,
-        decay: s?.decay ?? t.decay,
-        include: s?.include ?? true,
-        ...(t.color !== undefined ? { color: t.color } : {}),
-      };
-    }),
-  };
+async function storageDir(context: ExtensionContext<"1.0.0">): Promise<string> {
+  const dir = context.environment.storageDirectory ?? context.environment.tempDirectory;
+  if (!dir) throw new Error("no writable storage/temp directory available");
+  return dir;
+}
+
+// Write the export JSON to <dir>/blender-exports/<stem>.json and return the path.
+async function writeExport(dir: string, stem: string, exp: unknown): Promise<string> {
+  const outDir = path.join(dir, OUT_DIR);
+  await fs.mkdir(outDir, { recursive: true });
+  const outPath = path.join(outDir, `${safeStem(stem)}.json`);
+  await fs.writeFile(outPath, JSON.stringify(exp, null, 2), "utf-8");
+  return outPath;
 }
 
 export function activate(activation: ActivationContext) {
   const context = initialize(activation, "1.0.0");
-  console.info(`[${ID}] activate() ran — registering Export to Blender`);
+  console.info(`[${ID}] activate() ran — registering Export/Re-export to Blender`);
 
+  // --- full router dialog ---------------------------------------------------
   context.commands.registerCommand(`${ID}.export`, (arg: unknown) => {
     void (async () => {
       try {
-        const sel = arg as ArrangementSelection;
-        const startBeat = sel.time_selection_start;
-        const endBeat = sel.time_selection_end;
-        if (!(endBeat > startBeat)) {
-          console.error(`[${ID}] empty time selection — nothing to export`);
-          return;
-        }
+        const built = baseFor(context, arg as ArrangementSelection);
+        if (!built) return;
+        const { base } = built;
 
-        // 1. Scan + build, keep MIDI tracks that actually have notes (channels).
-        const full = buildExport({
-          bpm: context.application.song.tempo,
-          beatsPerBar: songBeatsPerBar(context),
-          window: { startBeat, endBeat },
-          tracks: collectTracks(context, startBeat, endBeat),
-          cuePoints: readCuePoints(context),
-        });
-        full.tracks = full.tracks.filter((t) => t.noteCount > 0);
-
-        const dir = context.environment.storageDirectory ?? context.environment.tempDirectory;
-        if (!dir) throw new Error("no writable storage/temp directory available");
+        const dir = await storageDir(context);
         const saved = await loadSavedConfig(dir);
 
-        // 2. Configure via the dialog.
-        const ctx = buildDialogContext(full, saved);
+        const ctx = buildDialogContext(base, { saved, defaultFilename: DEFAULT_FILENAME });
         const html = __INTERFACE_HTML__.replace("__CTX_JSON__", () => JSON.stringify(ctx));
         const raw = await context.ui.showModalDialog(
           `data:text/html,${encodeURIComponent(html)}`,
-          480,
-          560,
+          840,
+          700,
         );
         const result = JSON.parse(raw) as DialogResult | null;
         if (!result) return; // Cancel/Escape
 
-        // 3. Apply config, write, and persist the choices.
-        const cfg: ExportConfig = { tracks: {} };
-        for (const t of result.tracks) {
-          cfg.tracks[t.name] = { include: t.include, channel: t.channel, decay: t.decay };
-        }
-        const exp = applyConfig(full, cfg);
+        const config: RoutingConfig = { rig: result.rig, targets: result.targets, routes: result.routes };
+        const exp = applyRouting(base, config);
 
-        const outDir = path.join(dir, OUT_DIR);
-        await fs.mkdir(outDir, { recursive: true });
-        const outPath = path.join(outDir, `${safeStem(result.filename)}.json`);
-        await fs.writeFile(outPath, JSON.stringify(exp, null, 2), "utf-8");
+        const outPath = await writeExport(dir, result.filename, exp);
+        await fs.writeFile(path.join(dir, CONFIG_FILE), JSON.stringify(config, null, 2), "utf-8");
 
-        // Merge choices into saved config (keep settings for tracks not in this
-        // export) and persist.
-        const merged: SavedConfig = { tracks: { ...saved.tracks, ...cfg.tracks } };
-        await fs.writeFile(path.join(dir, CONFIG_FILE), JSON.stringify(merged, null, 2), "utf-8");
-
-        console.info(`[${ID}] ${summarize(exp)}\n[${ID}] wrote ${outPath}`);
+        console.info(`[${ID}] ${summarizeV3(exp)}\n[${ID}] wrote ${outPath}`);
         exp.warnings.forEach((w) => console.warn(`[${ID}] ${w}`));
       } catch (err) {
         console.error(`[${ID}] export failed:`, err);
@@ -247,10 +221,33 @@ export function activate(activation: ActivationContext) {
     })();
   });
 
-  // Register on both arrangement-selection scopes so the action appears whether
+  // --- one-click re-export (no dialog): reuse saved routing -----------------
+  context.commands.registerCommand(`${ID}.reexport`, (arg: unknown) => {
+    void (async () => {
+      try {
+        const dir = await storageDir(context);
+        const saved = await loadSavedConfig(dir);
+        if (!saved) {
+          console.error(`[${ID}] no saved routing — run "Export timing for Blender animation…" first`);
+          return;
+        }
+        const built = baseFor(context, arg as ArrangementSelection);
+        if (!built) return;
+
+        const exp = applyRouting(built.base, saved);
+        const outPath = await writeExport(dir, DEFAULT_FILENAME, exp);
+        console.info(`[${ID}] re-export — ${summarizeV3(exp)}\n[${ID}] wrote ${outPath}`);
+        exp.warnings.forEach((w) => console.warn(`[${ID}] ${w}`));
+      } catch (err) {
+        console.error(`[${ID}] re-export failed:`, err);
+      }
+    })();
+  });
+
+  // Register on both arrangement-selection scopes so the actions appear whether
   // the right-clicked lane is MIDI or audio; we read the whole song either way.
-  (["MidiTrack.ArrangementSelection", "AudioTrack.ArrangementSelection"] as const).forEach(
-    (scope) =>
-      context.ui.registerContextMenuAction(scope, "Export to Blender (.json)", `${ID}.export`),
-  );
+  (["MidiTrack.ArrangementSelection", "AudioTrack.ArrangementSelection"] as const).forEach((scope) => {
+    context.ui.registerContextMenuAction(scope, "Export timing for Blender animation…", `${ID}.export`);
+    context.ui.registerContextMenuAction(scope, "Re-export to Blender (last settings)", `${ID}.reexport`);
+  });
 }

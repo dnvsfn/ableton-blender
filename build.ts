@@ -18,6 +18,7 @@ const ui = await esbuild.build({
   write: false,
   minify: production,
   sourcemap: false,
+  loader: { ".glsl": "text" }, // inline the header shaders as strings
   logLevel: "info",
 });
 const uiJs = ui.outputFiles[0]!.text;

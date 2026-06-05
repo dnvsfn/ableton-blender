@@ -140,6 +140,18 @@ portable and re-bakable. Routes are many-to-one / one-to-many.
      TS preview helper (step 2) — building it now would be unconsumed, so it
      lands where it's used, mirrored on both sides from the same spec.
 2. Extension: config dialog (v3) + one-click re-export action + persistence + presets.
+   - **DONE** — `src/webview/` is the v6 two-pane router (header cube+grid via the
+     real GLSL shaders run in WebGL; tracks/synths → targets patchbay with
+     click-to-connect cables; per-route shaping; driver preview; rig presets
+     tab). `buildDialogContext` (+tests) seeds it; `extension.ts` runs
+     buildBaseExport → dialog → applyRouting → write JSON, persists the routing
+     to `routing.json`, and registers BOTH the full dialog and the one-click
+     "Re-export (last settings)" context actions. Verified in Chrome via the
+     DevTools MCP using `build-preview.ts` (→ dist/preview.html). 36 tests.
+   - **Deferred (UI affordances the data model already supports):** split-drum-
+     track-by-pitch rows, "+ add target" / target add-remove in the Presets tab,
+     and synth sources are listed in the left source list (not the mock's
+     "+ add synth jack" button). ⚠️ Not yet eyeballed in real WKWebView/Live.
 3. Blender add-on: N-panel, auto-sync watcher, per-mode bake, non-destructive.
 4. Docs + sample fixture + end-to-end dry run.
 
