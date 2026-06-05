@@ -8,6 +8,21 @@ FFT analysis of a bounced WAV.
 Pairs with `blender/import_live_export.py`, which bakes the export into
 audio-reactive driver channels on a `VidCtrl` empty.
 
+> **Status (2026-06-04): design ahead of code.** This README documents the
+> shipped v0.1 (schema v1, 1:1 track→channel export + the run-once importer).
+> The project has since been designed much further — see **[DESIGN.md](DESIGN.md)**,
+> the source of truth: routing **sources → animation targets** (model B, schema
+> v3), per-route shaping (Mode/Shape/Output/Polyphony/Split), rig presets, a
+> one-click re-export, and a **Blender auto-sync add-on**. The v6 dialog mock
+> lives in `design/extension.pen`, and the header viewport (cube logo + grid
+> shaders) is done. None of the v3 features are built yet; the current `src/`
+> is v2-level (channel/decay + `applyConfig`, 14 tests) and unverified since the
+> dialog rewrite.
+>
+> **Private for now** (`github.com/ecarter/ableton-blender`). It'll be
+> open-sourced once it's finished and tested — watch the Discord for the public
+> release before checking it out.
+
 ## Why
 
 The old music-video pipeline derived `kick` / `pop` / `gbase` curves by analysing
