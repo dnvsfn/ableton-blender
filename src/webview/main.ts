@@ -219,11 +219,12 @@ function header(): HTMLElement {
     el("div", { className: "subtitle", textContent: "ableton → blender · driver channels" }),
   ]);
   const titlegrp = el("div", { className: "titlegrp" }, [cube, ttv]);
-  const chips = el("div", { className: "chips" }, [
-    el("div", { className: "chip", textContent: ctx.meta.key ?? "—" }),
-    el("div", { className: "chip", textContent: `${ctx.meta.bars} BARS` }),
-    el("div", { className: "chip", textContent: `${ctx.meta.bpm} BPM` }),
-  ]);
+  const chipText = [
+    ...(ctx.meta.key ? [ctx.meta.key] : []),
+    `${ctx.meta.bars} BARS`,
+    `${ctx.meta.bpm} BPM`,
+  ];
+  const chips = el("div", { className: "chips" }, chipText.map((t) => el("div", { className: "chip", textContent: t })));
   return el("div", { className: "header" }, [grid, titlegrp, chips]);
 }
 

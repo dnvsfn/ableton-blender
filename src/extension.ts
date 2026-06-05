@@ -20,6 +20,7 @@ import {
   type ExtensionContext,
 } from "@ableton-extensions/sdk";
 import * as fs from "node:fs/promises";
+import * as os from "node:os";
 import * as path from "node:path";
 import {
   type BuildExportOptions,
@@ -45,18 +46,39 @@ const OUT_DIR = "blender-exports";
 const CONFIG_FILE = "routing.json"; // remembered rig + targets + routes
 const DEFAULT_FILENAME = "latest";
 
+// SDK number getters can return BigInt (e.g. signature numerator/denominator,
+// note/clip fields). Coerce at the read boundary so the pure logic — and
+// JSON.stringify — only ever see plain numbers.
+const num = (v: unknown): number => Number(v as number);
+const numOpt = (v: unknown): number | undefined => (v == null ? undefined : Number(v as number));
+
 // Live's time signature is global and only exposed per-Scene in API 1.0.0. Seed
 // from the first scene's signature (quarter-note beats per bar); fall back to 4.
 function songBeatsPerBar(context: ExtensionContext<"1.0.0">): number {
   try {
     const scene = context.application.song.scenes[0];
-    const num = scene?.signatureNumerator;
-    const den = scene?.signatureDenominator;
-    if (!num || !den) return 4;
-    return (num * 4) / den;
+    const sigNum = num(scene?.signatureNumerator);
+    const sigDen = num(scene?.signatureDenominator);
+    if (!sigNum || !sigDen) return 4;
+    return (sigNum * 4) / sigDen;
   } catch (err) {
     console.warn(`[${ID}] could not read time signature, defaulting to 4/4:`, err);
     return 4;
+  }
+}
+
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+// Live's current scale → a chip label like "C Major" (rootNote is BigInt).
+function readKey(context: ExtensionContext<"1.0.0">): string | undefined {
+  try {
+    const root = num(context.application.song.rootNote);
+    const name = NOTE_NAMES[((root % 12) + 12) % 12];
+    if (!name) return undefined;
+    const scale = context.application.song.scaleName;
+    return scale ? `${name} ${scale}` : name;
+  } catch {
+    return undefined;
   }
 }
 
@@ -66,8 +88,8 @@ function readCuePoints(context: ExtensionContext<"1.0.0">): CueInput[] {
   const out: CueInput[] = [];
   try {
     for (const cp of context.application.song.cuePoints) {
-      const raw = cp as unknown as { time?: number; name?: string };
-      if (typeof raw.time === "number") out.push({ beat: raw.time, name: raw.name ?? "" });
+      const raw = cp as unknown as { time?: number | bigint; name?: string };
+      if (raw.time != null) out.push({ beat: num(raw.time), name: raw.name ?? "" });
     }
   } catch (err) {
     console.warn(`[${ID}] could not read cue points:`, err);
@@ -89,28 +111,30 @@ function collectTracks(
     const clips: ClipInput[] = [];
 
     for (const clip of track.arrangementClips) {
-      if (clip.endTime <= startBeat || clip.startTime >= endBeat) continue;
+      const clipStart = num(clip.startTime);
+      const clipEnd = num(clip.endTime);
+      if (clipEnd <= startBeat || clipStart >= endBeat) continue;
       if (!(clip instanceof MidiClip)) continue;
 
       let color: number | undefined;
       try {
-        color = clip.color;
+        color = numOpt(clip.color);
       } catch {
         color = undefined;
       }
 
       clips.push({
         name: clip.name,
-        startBeat: clip.startTime,
-        endBeat: clip.endTime,
-        startMarker: clip.startMarker,
+        startBeat: clipStart,
+        endBeat: clipEnd,
+        startMarker: num(clip.startMarker),
         looping: clip.looping,
         ...(color !== undefined ? { color } : {}),
         notes: clip.notes.map((n) => ({
-          pitch: n.pitch,
-          startTime: n.startTime,
-          duration: n.duration,
-          velocity: n.velocity,
+          pitch: num(n.pitch),
+          startTime: num(n.startTime),
+          duration: num(n.duration),
+          velocity: numOpt(n.velocity),
           muted: n.muted,
         })),
       });
@@ -134,14 +158,14 @@ function baseFor(
   context: ExtensionContext<"1.0.0">,
   sel: ArrangementSelection,
 ): { base: ReturnType<typeof buildBaseExport>; opts: BuildExportOptions } | null {
-  const startBeat = sel.time_selection_start;
-  const endBeat = sel.time_selection_end;
+  const startBeat = num(sel.time_selection_start);
+  const endBeat = num(sel.time_selection_end);
   if (!(endBeat > startBeat)) {
     console.error(`[${ID}] empty time selection — nothing to export`);
     return null;
   }
   const opts: BuildExportOptions = {
-    bpm: context.application.song.tempo,
+    bpm: num(context.application.song.tempo),
     beatsPerBar: songBeatsPerBar(context),
     window: { startBeat, endBeat },
     tracks: collectTracks(context, startBeat, endBeat),
@@ -167,9 +191,16 @@ function safeStem(name: string): string {
   return stem || DEFAULT_FILENAME;
 }
 
+// Per-extension storage dir. Live provides it for a packaged/installed .ablx;
+// the dev Extension Host (`extensions-cli run`) leaves it undefined, so fall
+// back to a stable, writable folder under the OS temp dir. The full output path
+// is always logged, so the Blender add-on can be pointed at it either way.
 async function storageDir(context: ExtensionContext<"1.0.0">): Promise<string> {
-  const dir = context.environment.storageDirectory ?? context.environment.tempDirectory;
-  if (!dir) throw new Error("no writable storage/temp directory available");
+  const dir =
+    context.environment.storageDirectory ??
+    context.environment.tempDirectory ??
+    path.join(os.tmpdir(), ID);
+  await fs.mkdir(dir, { recursive: true });
   return dir;
 }
 
@@ -197,7 +228,11 @@ export function activate(activation: ActivationContext) {
         const dir = await storageDir(context);
         const saved = await loadSavedConfig(dir);
 
-        const ctx = buildDialogContext(base, { saved, defaultFilename: DEFAULT_FILENAME });
+        const ctx = buildDialogContext(base, {
+          saved,
+          defaultFilename: DEFAULT_FILENAME,
+          ...(readKey(context) ? { key: readKey(context)! } : {}),
+        });
         const html = __INTERFACE_HTML__.replace("__CTX_JSON__", () => JSON.stringify(ctx));
         const raw = await context.ui.showModalDialog(
           `data:text/html,${encodeURIComponent(html)}`,
