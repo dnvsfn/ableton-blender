@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "meta": {
     "bpm": 122,
     "beatsPerBar": 4,
@@ -13,22 +13,19 @@
     ],
     "window": {
       "startBeat": 0,
-      "endBeat": 8,
+      "endBeat": 16,
       "startSec": 0,
-      "endSec": 3.934426,
-      "durBeats": 8,
-      "durSec": 3.934426
+      "endSec": 7.868852,
+      "durBeats": 16,
+      "durSec": 7.868852
     }
   },
-  "tracks": [
+  "sources": [
     {
-      "index": 0,
-      "name": "Kick",
-      "type": "midi",
-      "muted": false,
-      "soloed": false,
-      "color": 16711680,
-      "noteCount": 3,
+      "id": "track:Kick",
+      "kind": "track",
+      "trackName": "Kick",
+      "color": 14701930,
       "notes": [
         {
           "pitch": 36,
@@ -41,7 +38,7 @@
         },
         {
           "pitch": 36,
-          "velocity": 100,
+          "velocity": 90,
           "beat": 1,
           "sec": 0.491803,
           "durBeats": 0.25,
@@ -50,9 +47,126 @@
         },
         {
           "pitch": 36,
-          "velocity": 127,
+          "velocity": 90,
           "beat": 2,
           "sec": 0.983607,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 3,
+          "sec": 1.47541,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 120,
+          "beat": 4,
+          "sec": 1.967213,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 5,
+          "sec": 2.459016,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 6,
+          "sec": 2.95082,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 7,
+          "sec": 3.442623,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 120,
+          "beat": 8,
+          "sec": 3.934426,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 9,
+          "sec": 4.42623,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 10,
+          "sec": 4.918033,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 11,
+          "sec": 5.409836,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 120,
+          "beat": 12,
+          "sec": 5.901639,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 13,
+          "sec": 6.393443,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 14,
+          "sec": 6.885246,
+          "durBeats": 0.25,
+          "durSec": 0.122951,
+          "clip": "Kick clip"
+        },
+        {
+          "pitch": 36,
+          "velocity": 90,
+          "beat": 15,
+          "sec": 7.377049,
           "durBeats": 0.25,
           "durSec": 0.122951,
           "clip": "Kick clip"
@@ -61,30 +175,247 @@
       "onsets": [
         0,
         1,
-        2
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
       ]
     },
     {
-      "index": 1,
-      "name": "Bass Synth",
-      "type": "midi",
-      "muted": false,
-      "soloed": false,
-      "noteCount": 1,
+      "id": "track:Pad",
+      "kind": "track",
+      "trackName": "Pad",
+      "color": 5224602,
       "notes": [
         {
-          "pitch": 40,
-          "velocity": 90,
+          "pitch": 57,
+          "velocity": 80,
           "beat": 0,
           "sec": 0,
-          "durBeats": 2,
-          "durSec": 0.983607,
-          "clip": "Bass"
+          "durBeats": 8,
+          "durSec": 3.934426,
+          "clip": "Pad clip"
+        },
+        {
+          "pitch": 60,
+          "velocity": 80,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 8,
+          "durSec": 3.934426,
+          "clip": "Pad clip"
+        },
+        {
+          "pitch": 64,
+          "velocity": 80,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 8,
+          "durSec": 3.934426,
+          "clip": "Pad clip"
+        },
+        {
+          "pitch": 59,
+          "velocity": 70,
+          "beat": 8,
+          "sec": 3.934426,
+          "durBeats": 8,
+          "durSec": 3.934426,
+          "clip": "Pad clip"
+        },
+        {
+          "pitch": 62,
+          "velocity": 70,
+          "beat": 8,
+          "sec": 3.934426,
+          "durBeats": 8,
+          "durSec": 3.934426,
+          "clip": "Pad clip"
+        },
+        {
+          "pitch": 65,
+          "velocity": 70,
+          "beat": 8,
+          "sec": 3.934426,
+          "durBeats": 8,
+          "durSec": 3.934426,
+          "clip": "Pad clip"
         }
       ],
       "onsets": [
-        0
+        0,
+        8
       ]
+    },
+    {
+      "id": "track:Lead",
+      "kind": "track",
+      "trackName": "Lead",
+      "color": 9072608,
+      "notes": [
+        {
+          "pitch": 60,
+          "velocity": 100,
+          "beat": 0.5,
+          "sec": 0.245902,
+          "durBeats": 1.5,
+          "durSec": 0.737705,
+          "clip": "Lead clip"
+        },
+        {
+          "pitch": 63,
+          "velocity": 100,
+          "beat": 2.5,
+          "sec": 1.229508,
+          "durBeats": 1.5,
+          "durSec": 0.737705,
+          "clip": "Lead clip"
+        },
+        {
+          "pitch": 67,
+          "velocity": 100,
+          "beat": 4.5,
+          "sec": 2.213115,
+          "durBeats": 1.5,
+          "durSec": 0.737705,
+          "clip": "Lead clip"
+        },
+        {
+          "pitch": 70,
+          "velocity": 100,
+          "beat": 6.5,
+          "sec": 3.196721,
+          "durBeats": 1.5,
+          "durSec": 0.737705,
+          "clip": "Lead clip"
+        },
+        {
+          "pitch": 67,
+          "velocity": 100,
+          "beat": 8.5,
+          "sec": 4.180328,
+          "durBeats": 1.5,
+          "durSec": 0.737705,
+          "clip": "Lead clip"
+        },
+        {
+          "pitch": 63,
+          "velocity": 100,
+          "beat": 10.5,
+          "sec": 5.163934,
+          "durBeats": 1.5,
+          "durSec": 0.737705,
+          "clip": "Lead clip"
+        }
+      ],
+      "onsets": [
+        0.5,
+        2.5,
+        4.5,
+        6.5,
+        8.5,
+        10.5
+      ]
+    },
+    {
+      "id": "synth:beat-phase",
+      "kind": "synth",
+      "params": {
+        "kind": "beat-phase"
+      },
+      "notes": [],
+      "onsets": []
+    }
+  ],
+  "targets": [
+    {
+      "name": "Glow",
+      "slot": "Glow",
+      "binding": "emission",
+      "outputRange": [
+        0.2,
+        1
+      ],
+      "combine": "max"
+    },
+    {
+      "name": "Population",
+      "slot": "Population",
+      "binding": "scale-gate",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "sum"
+    },
+    {
+      "name": "Hue",
+      "slot": "Hue",
+      "binding": "hue",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "max"
+    },
+    {
+      "name": "Drift",
+      "slot": "Drift",
+      "binding": "offset",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "max"
+    }
+  ],
+  "routes": [
+    {
+      "source": "track:Kick",
+      "target": "Glow",
+      "mode": "pulse",
+      "attack": 0,
+      "decay": 6,
+      "polyphony": "max",
+      "velocitySensitive": true
+    },
+    {
+      "source": "track:Pad",
+      "target": "Drift",
+      "mode": "gate",
+      "attack": 4,
+      "decay": 24,
+      "polyphony": "sum",
+      "velocitySensitive": false
+    },
+    {
+      "source": "track:Lead",
+      "target": "Hue",
+      "mode": "follow",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true,
+      "follow": "pitch"
+    },
+    {
+      "source": "synth:beat-phase",
+      "target": "Population",
+      "mode": "pulse",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true
     }
   ],
   "cuePoints": [
@@ -95,12 +426,9 @@
     },
     {
       "name": "Drop",
-      "beat": 4,
-      "sec": 1.967213
+      "beat": 8,
+      "sec": 3.934426
     }
   ],
-  "noteCountTotal": 4,
-  "warnings": [
-    "Track \"Bass Synth\" has looping clip(s); notes are exported once (not loop-expanded). Consolidate the clip in Live for full coverage."
-  ]
+  "warnings": []
 }
