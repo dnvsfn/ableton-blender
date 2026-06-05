@@ -1,14 +1,17 @@
 // ableton-blender — export an arrangement window as JSON for driving Blender
-// animation (note onsets, velocities, tempo, cue points).
+// animation (note onsets, velocities, tempo, cue points), with a per-track
+// config dialog (which tracks, channel name, decay).
 //
-// Trigger: make a time selection in the Arrangement, right-click → "Export to
-// Blender (.json)". The time selection defines the export window; we walk ALL
-// tracks (not just the selected lanes) so one gesture captures the whole
-// multitrack. Notes land at absolute arrangement beats; the Blender importer
-// (blender/import_live_export.py) offsets by the window start to reach frame 0.
+// Flow: right-click a time selection → "Export to Blender (.json)".
+//   1. Scan ALL tracks in the window (so one gesture captures the whole
+//      multitrack), build the export, keep MIDI tracks that have notes.
+//   2. Open the config dialog seeded from the saved config (per-track channel
+//      name + decay + include, remembered across sessions).
+//   3. On Export, apply the chosen config and write <filename>.json to the
+//      sandbox storage dir; persist the config for next time.
 //
 // Musical/serialization logic is pure in ./blender (unit-tested); this file is
-// the thin SDK shell: resolve handles → read → build → write → confirm.
+// the thin SDK shell: resolve selection → read → build → dialog → write.
 import {
   initialize,
   MidiClip,
@@ -20,16 +23,34 @@ import {
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import {
+  applyConfig,
   buildExport,
   summarize,
+  type BlenderExport,
   type ClipInput,
   type CueInput,
+  type ExportConfig,
+  type TrackConfig,
   type TrackInput,
 } from "./blender.js";
 
+// Injected by build.ts: the dialog HTML with the UI bundle inlined and a
+// `__CTX_JSON__` placeholder we fill per-invocation.
+declare const __INTERFACE_HTML__: string;
+
 const ID = "ableton-blender";
 const OUT_DIR = "blender-exports";
-const OUT_FILE = "latest.json"; // overwritten each export — the importer's default
+const CONFIG_FILE = "config.json"; // remembered per-track channel/decay/include
+const DEFAULT_FILENAME = "latest";
+
+interface SavedConfig {
+  tracks: Record<string, TrackConfig>;
+}
+
+interface DialogResult {
+  filename: string;
+  tracks: { name: string; include: boolean; channel: string; decay: number }[];
+}
 
 // Live's time signature is global and only exposed per-Scene in API 1.0.0. Seed
 // from the first scene's signature (quarter-note beats per bar); fall back to 4.
@@ -61,23 +82,22 @@ function readCuePoints(context: ExtensionContext<"1.0.0">): CueInput[] {
   return out;
 }
 
-// Collect every track that has at least one clip overlapping [start, end).
-// Group/empty tracks (no overlapping clip) are skipped to keep the export clean.
+// Collect MIDI tracks with at least one clip overlapping [start, end). Audio
+// tracks are skipped — they carry no note data, and per-stem amplitude is a
+// separate (planned) feature.
 function collectTracks(
   context: ExtensionContext<"1.0.0">,
   startBeat: number,
   endBeat: number,
 ): TrackInput[] {
   const tracks: TrackInput[] = [];
-  const songTracks = context.application.song.tracks;
-
-  songTracks.forEach((track, index) => {
-    const isMidi = track instanceof MidiTrack;
+  context.application.song.tracks.forEach((track, index) => {
+    if (!(track instanceof MidiTrack)) return;
     const clips: ClipInput[] = [];
 
     for (const clip of track.arrangementClips) {
-      // Overlap test in beats.
       if (clip.endTime <= startBeat || clip.startTime >= endBeat) continue;
+      if (!(clip instanceof MidiClip)) continue;
 
       let color: number | undefined;
       try {
@@ -86,17 +106,6 @@ function collectTracks(
         color = undefined;
       }
 
-      const notes =
-        clip instanceof MidiClip
-          ? clip.notes.map((n) => ({
-              pitch: n.pitch,
-              startTime: n.startTime,
-              duration: n.duration,
-              velocity: n.velocity,
-              muted: n.muted,
-            }))
-          : [];
-
       clips.push({
         name: clip.name,
         startBeat: clip.startTime,
@@ -104,67 +113,73 @@ function collectTracks(
         startMarker: clip.startMarker,
         looping: clip.looping,
         ...(color !== undefined ? { color } : {}),
-        notes,
+        notes: clip.notes.map((n) => ({
+          pitch: n.pitch,
+          startTime: n.startTime,
+          duration: n.duration,
+          velocity: n.velocity,
+          muted: n.muted,
+        })),
       });
     }
 
-    if (clips.length === 0) return; // no in-window content on this track
-
+    if (clips.length === 0) return;
     tracks.push({
       index,
       name: track.name,
-      type: isMidi ? "midi" : "audio",
+      type: "midi",
       muted: track.mute,
       soloed: track.solo,
       clips,
     });
   });
-
   return tracks;
 }
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+async function loadSavedConfig(dir: string): Promise<SavedConfig> {
+  try {
+    const raw = await fs.readFile(path.join(dir, CONFIG_FILE), "utf-8");
+    const parsed = JSON.parse(raw) as SavedConfig;
+    return parsed.tracks ? parsed : { tracks: {} };
+  } catch {
+    return { tracks: {} };
+  }
 }
 
-// Minimal Live-themed confirmation dialog. Static content + a Done button that
-// posts back via the same bridge the webview examples use (close_and_send).
-function confirmHtml(summary: string, filePath: string, warnings: string[]): string {
-  const warnHtml = warnings.length
-    ? `<ul class="warn">${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>`
-    : "";
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-    :root { color-scheme: dark; }
-    body { margin: 0; padding: 18px 20px; font: 13px/1.5 -apple-system, "Segoe UI", sans-serif;
-           background: #2b2b2b; color: #d6d6d6; }
-    h1 { font-size: 14px; margin: 0 0 10px; color: #f0f0f0; }
-    .ok { color: #8fd694; }
-    code { display: block; margin: 10px 0; padding: 8px 10px; background: #1c1c1c;
-           border: 1px solid #3a3a3a; border-radius: 4px; user-select: all; word-break: break-all; }
-    .warn { margin: 8px 0 0; padding-left: 18px; color: #e0c068; font-size: 12px; }
-    button { margin-top: 14px; padding: 6px 16px; border: 1px solid #4a4a4a; border-radius: 4px;
-             background: #3a3a3a; color: #f0f0f0; cursor: pointer; }
-    button:hover { background: #474747; }
-  </style></head><body>
-    <h1 class="ok">✓ Exported to Blender</h1>
-    <div>${escapeHtml(summary)}</div>
-    <code>${escapeHtml(filePath)}</code>
-    ${warnHtml}
-    <button id="done">Done</button>
-    <script>
-      function send(result){
-        var msg={method:"close_and_send",params:[JSON.stringify(result)]};
-        if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.live)
-          window.webkit.messageHandlers.live.postMessage(msg);
-        else if(window.chrome&&window.chrome.webview) window.chrome.webview.postMessage(msg);
-      }
-      document.getElementById('done').onclick=function(){ send("ok"); };
-    </script>
-  </body></html>`;
+// Sanitize the user-supplied output filename to a bare stem (no path, no ext).
+function safeStem(name: string): string {
+  const stem = name.replace(/\.json$/i, "").replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "");
+  return stem || DEFAULT_FILENAME;
+}
+
+// Build the context the dialog renders, seeding channel/decay/include from the
+// saved config where present.
+function buildDialogContext(exp: BlenderExport, saved: SavedConfig) {
+  return {
+    meta: {
+      bpm: exp.meta.bpm,
+      beatsPerBar: exp.meta.beatsPerBar,
+      bars: exp.meta.beatsPerBar
+        ? (exp.meta.window.durBeats / exp.meta.beatsPerBar).toFixed(1)
+        : "?",
+      durSec: exp.meta.window.durSec,
+    },
+    warnings: exp.warnings,
+    defaultFilename: DEFAULT_FILENAME,
+    tracks: exp.tracks.map((t) => {
+      const s = saved.tracks[t.name];
+      return {
+        index: t.index,
+        name: t.name,
+        type: t.type,
+        noteCount: t.noteCount,
+        channel: s?.channel ?? t.channel,
+        decay: s?.decay ?? t.decay,
+        include: s?.include ?? true,
+        ...(t.color !== undefined ? { color: t.color } : {}),
+      };
+    }),
+  };
 }
 
 export function activate(activation: ActivationContext) {
@@ -182,30 +197,50 @@ export function activate(activation: ActivationContext) {
           return;
         }
 
-        const exp = buildExport({
+        // 1. Scan + build, keep MIDI tracks that actually have notes (channels).
+        const full = buildExport({
           bpm: context.application.song.tempo,
           beatsPerBar: songBeatsPerBar(context),
           window: { startBeat, endBeat },
           tracks: collectTracks(context, startBeat, endBeat),
           cuePoints: readCuePoints(context),
         });
+        full.tracks = full.tracks.filter((t) => t.noteCount > 0);
 
         const dir = context.environment.storageDirectory ?? context.environment.tempDirectory;
         if (!dir) throw new Error("no writable storage/temp directory available");
+        const saved = await loadSavedConfig(dir);
+
+        // 2. Configure via the dialog.
+        const ctx = buildDialogContext(full, saved);
+        const html = __INTERFACE_HTML__.replace("__CTX_JSON__", () => JSON.stringify(ctx));
+        const raw = await context.ui.showModalDialog(
+          `data:text/html,${encodeURIComponent(html)}`,
+          480,
+          560,
+        );
+        const result = JSON.parse(raw) as DialogResult | null;
+        if (!result) return; // Cancel/Escape
+
+        // 3. Apply config, write, and persist the choices.
+        const cfg: ExportConfig = { tracks: {} };
+        for (const t of result.tracks) {
+          cfg.tracks[t.name] = { include: t.include, channel: t.channel, decay: t.decay };
+        }
+        const exp = applyConfig(full, cfg);
+
         const outDir = path.join(dir, OUT_DIR);
         await fs.mkdir(outDir, { recursive: true });
-        const outPath = path.join(outDir, OUT_FILE);
+        const outPath = path.join(outDir, `${safeStem(result.filename)}.json`);
         await fs.writeFile(outPath, JSON.stringify(exp, null, 2), "utf-8");
 
-        const summary = summarize(exp);
-        console.info(`[${ID}] ${summary}\n[${ID}] wrote ${outPath}`);
-        exp.warnings.forEach((w) => console.warn(`[${ID}] ${w}`));
+        // Merge choices into saved config (keep settings for tracks not in this
+        // export) and persist.
+        const merged: SavedConfig = { tracks: { ...saved.tracks, ...cfg.tracks } };
+        await fs.writeFile(path.join(dir, CONFIG_FILE), JSON.stringify(merged, null, 2), "utf-8");
 
-        await context.ui.showModalDialog(
-          `data:text/html,${encodeURIComponent(confirmHtml(summary, outPath, exp.warnings))}`,
-          440,
-          exp.warnings.length ? 320 : 220,
-        );
+        console.info(`[${ID}] ${summarize(exp)}\n[${ID}] wrote ${outPath}`);
+        exp.warnings.forEach((w) => console.warn(`[${ID}] ${w}`));
       } catch (err) {
         console.error(`[${ID}] export failed:`, err);
       }

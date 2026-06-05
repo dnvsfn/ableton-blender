@@ -1,21 +1,27 @@
-// blender.ts — build a Blender-friendly JSON export of an arrangement window.
+// blender.ts — build a Blender-friendly JSON export of an arrangement window,
+// plus apply the per-track config chosen in the export dialog.
 //
 // Pure logic only (no SDK imports) so it stays unit-testable. extension.ts does
-// the SDK reads, flattens them into the plain inputs below, and calls
-// buildExport(); the result is written to disk and consumed by
-// blender/import_live_export.py.
+// the SDK reads, flattens them into the plain inputs below, calls buildExport()
+// to populate the dialog, then applyConfig() with the dialog's result before
+// writing. The JSON is consumed by blender/import_live_export.py.
 //
 // Time origin: every `beat` is absolute (arrangement beat 0). `sec` derives
 // from the single global tempo (Live 1.0.0 exposes no tempo *map*). The Blender
 // side offsets by meta.window.startBeat to land the window at frame 0.
 
-export const SCHEMA_VERSION = 1;
+// v2 adds per-track `channel` (Blender custom-prop name) and `decay` (envelope
+// frames), chosen in the export dialog and embedded so the importer needs no
+// per-rig editing.
+export const SCHEMA_VERSION = 2;
 
 // Convention for turning a clip-local note time into an absolute arrangement
 // beat. Surfaced in meta so the Blender side (or a future Live build) can adapt
 // if the offset semantics ever change.
 export const NOTE_TIME_CONVENTION =
   "beat = clip.startTime + (note.startTime - clip.startMarker)";
+
+export const DEFAULT_DECAY_FRAMES = 8;
 
 // ---- plain inputs (filled by extension.ts from resolved SDK objects) -------
 
@@ -78,7 +84,9 @@ export interface ExportNote {
 
 export interface ExportTrack {
   index: number;
-  name: string;
+  name: string; // original Live track name
+  channel: string; // Blender custom-prop name (sanitized; dialog-overridable)
+  decay: number; // envelope decay in frames (dialog-overridable)
   type: "midi" | "audio";
   muted: boolean;
   soloed: boolean;
@@ -119,7 +127,40 @@ export interface BlenderExport {
   warnings: string[];
 }
 
+// ---- per-track config chosen in the export dialog --------------------------
+
+export interface TrackConfig {
+  include: boolean;
+  channel: string;
+  decay: number;
+}
+
+// Keyed by original track name (stable across re-orders, unlike index).
+export interface ExportConfig {
+  tracks: Record<string, TrackConfig>;
+}
+
 const DEFAULT_VELOCITY = 100;
+
+// A custom-prop name that's safe for a Blender driver path and unique within
+// the given set (which it mutates). Mirrored in import_live_export.py for v1
+// files; v2 files carry the resolved name so the importer doesn't re-derive it.
+export function sanitizeChannel(name: string, used: Set<string>): string {
+  let base = Array.from(name)
+    .map((c) => (/[a-zA-Z0-9]/.test(c) ? c : "_"))
+    .join("")
+    .replace(/^_+|_+$/g, "");
+  if (!base) base = "ch";
+  if (/[0-9]/.test(base[0]!)) base = "ch_" + base;
+  let out = base;
+  let n = 2;
+  while (used.has(out)) {
+    out = `${base}_${n}`;
+    n += 1;
+  }
+  used.add(out);
+  return out;
+}
 
 // Absolute arrangement beat for a note, per NOTE_TIME_CONVENTION.
 function absoluteBeat(clip: ClipInput, note: NoteInput): number {
@@ -135,6 +176,7 @@ export function buildExport(opts: BuildExportOptions): BlenderExport {
 
   const warnings: string[] = [];
   const exportTracks: ExportTrack[] = [];
+  const usedChannels = new Set<string>();
   let noteCountTotal = 0;
 
   for (const track of tracks) {
@@ -170,12 +212,13 @@ export function buildExport(opts: BuildExportOptions): BlenderExport {
     const onsets = [...new Set(notes.map((n) => n.beat))].sort((a, b) => a - b);
     noteCountTotal += notes.length;
 
-    // Representative color: first clip that has one.
     const color = track.clips.find((c) => c.color !== undefined)?.color;
 
     exportTracks.push({
       index: track.index,
       name: track.name,
+      channel: sanitizeChannel(track.name, usedChannels),
+      decay: DEFAULT_DECAY_FRAMES,
       type: track.type,
       muted: track.muted,
       soloed: track.soloed,
@@ -220,7 +263,30 @@ export function buildExport(opts: BuildExportOptions): BlenderExport {
   };
 }
 
-// One-line human summary for the confirmation dialog / log.
+// Apply the export dialog's per-track choices: drop excluded tracks, override
+// channel name + decay, and re-dedupe channel names (user input may collide).
+// Tracks absent from cfg default to included with their built-in channel/decay.
+export function applyConfig(exp: BlenderExport, cfg: ExportConfig): BlenderExport {
+  const used = new Set<string>();
+  const tracks: ExportTrack[] = [];
+  let noteCountTotal = 0;
+
+  for (const track of exp.tracks) {
+    const tc = cfg.tracks[track.name];
+    if (tc && tc.include === false) continue;
+
+    const requested = (tc?.channel ?? track.channel).trim() || track.channel;
+    const channel = sanitizeChannel(requested, used);
+    const decay = tc?.decay !== undefined && tc.decay > 0 ? tc.decay : track.decay;
+
+    tracks.push({ ...track, channel, decay });
+    noteCountTotal += track.noteCount;
+  }
+
+  return { ...exp, tracks, noteCountTotal };
+}
+
+// One-line human summary for the log.
 export function summarize(exp: BlenderExport): string {
   const midi = exp.tracks.filter((t) => t.type === "midi" && t.noteCount > 0).length;
   const bars = exp.meta.beatsPerBar
