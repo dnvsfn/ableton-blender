@@ -16,6 +16,9 @@ dist/
 # Per-machine Extension Host path
 .env
 
+# Blender backups
+*.blend1
+
 # macOS
 .DS_Store
 ._*

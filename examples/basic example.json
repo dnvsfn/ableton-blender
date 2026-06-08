@@ -1,0 +1,713 @@
+{
+  "schemaVersion": 3,
+  "meta": {
+    "bpm": 120,
+    "beatsPerBar": 4,
+    "secondsPerBeat": 0.5,
+    "noteTimeConvention": "beat = clip.startTime + (note.startTime - clip.startMarker)",
+    "limitations": [
+      "No automation envelopes (filter/reverb/etc.) — not exposed in API 1.0.0.",
+      "Single global tempo only; no tempo map.",
+      "Audio tracks carry metadata only; per-stem amplitude needs renderPreFxAudio (separate feature).",
+      "Looping arrangement clips are not loop-expanded (see warnings)."
+    ],
+    "window": {
+      "startBeat": 0,
+      "endBeat": 32,
+      "startSec": 0,
+      "endSec": 16,
+      "durBeats": 32,
+      "durSec": 16
+    }
+  },
+  "sources": [
+    {
+      "id": "track:1-Instrument Rack",
+      "kind": "track",
+      "trackName": "1-Instrument Rack",
+      "color": 16725558,
+      "notes": [
+        {
+          "pitch": 36,
+          "velocity": 100,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 0.25,
+          "durSec": 0.125,
+          "clip": ""
+        },
+        {
+          "pitch": 38,
+          "velocity": 100,
+          "beat": 1,
+          "sec": 0.5,
+          "durBeats": 0.25,
+          "durSec": 0.125,
+          "clip": ""
+        },
+        {
+          "pitch": 36,
+          "velocity": 100,
+          "beat": 2,
+          "sec": 1,
+          "durBeats": 0.25,
+          "durSec": 0.125,
+          "clip": ""
+        },
+        {
+          "pitch": 38,
+          "velocity": 100,
+          "beat": 3,
+          "sec": 1.5,
+          "durBeats": 0.25,
+          "durSec": 0.125,
+          "clip": ""
+        }
+      ],
+      "onsets": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "track:2-Serum 2",
+      "kind": "track",
+      "trackName": "2-Serum 2",
+      "color": 16753961,
+      "notes": [
+        {
+          "pitch": 48,
+          "velocity": 99,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 51,
+          "velocity": 99,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 55,
+          "velocity": 99,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 99,
+          "beat": 0,
+          "sec": 0,
+          "durBeats": 2,
+          "durSec": 1,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 89,
+          "beat": 2,
+          "sec": 1,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 89,
+          "beat": 3,
+          "sec": 1.5,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 56,
+          "velocity": 99,
+          "beat": 4,
+          "sec": 2,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 60,
+          "velocity": 99,
+          "beat": 4,
+          "sec": 2,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 63,
+          "velocity": 99,
+          "beat": 4,
+          "sec": 2,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 99,
+          "beat": 4,
+          "sec": 2,
+          "durBeats": 2,
+          "durSec": 1,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 89,
+          "beat": 6,
+          "sec": 3,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 89,
+          "beat": 7,
+          "sec": 3.5,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 51,
+          "velocity": 94,
+          "beat": 8,
+          "sec": 4,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 55,
+          "velocity": 94,
+          "beat": 8,
+          "sec": 4,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 94,
+          "beat": 8,
+          "sec": 4,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 94,
+          "beat": 8,
+          "sec": 4,
+          "durBeats": 2,
+          "durSec": 1,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 84,
+          "beat": 10,
+          "sec": 5,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 84,
+          "beat": 11,
+          "sec": 5.5,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 55,
+          "velocity": 98,
+          "beat": 12,
+          "sec": 6,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 98,
+          "beat": 12,
+          "sec": 6,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 98,
+          "beat": 12,
+          "sec": 6,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 65,
+          "velocity": 98,
+          "beat": 12,
+          "sec": 6,
+          "durBeats": 2,
+          "durSec": 1,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 65,
+          "velocity": 88,
+          "beat": 14,
+          "sec": 7,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 65,
+          "velocity": 88,
+          "beat": 15,
+          "sec": 7.5,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 48,
+          "velocity": 93,
+          "beat": 16,
+          "sec": 8,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 51,
+          "velocity": 93,
+          "beat": 16,
+          "sec": 8,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 55,
+          "velocity": 93,
+          "beat": 16,
+          "sec": 8,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 93,
+          "beat": 16,
+          "sec": 8,
+          "durBeats": 1.5,
+          "durSec": 0.75,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 83,
+          "beat": 17.5,
+          "sec": 8.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 83,
+          "beat": 18.5,
+          "sec": 9.25,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 83,
+          "beat": 19.5,
+          "sec": 9.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 56,
+          "velocity": 102,
+          "beat": 20,
+          "sec": 10,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 60,
+          "velocity": 102,
+          "beat": 20,
+          "sec": 10,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 63,
+          "velocity": 102,
+          "beat": 20,
+          "sec": 10,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 102,
+          "beat": 20,
+          "sec": 10,
+          "durBeats": 1.5,
+          "durSec": 0.75,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 92,
+          "beat": 21.5,
+          "sec": 10.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 92,
+          "beat": 22.5,
+          "sec": 11.25,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 67,
+          "velocity": 92,
+          "beat": 23.5,
+          "sec": 11.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 51,
+          "velocity": 95,
+          "beat": 24,
+          "sec": 12,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 55,
+          "velocity": 95,
+          "beat": 24,
+          "sec": 12,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 95,
+          "beat": 24,
+          "sec": 12,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 95,
+          "beat": 24,
+          "sec": 12,
+          "durBeats": 1.5,
+          "durSec": 0.75,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 85,
+          "beat": 25.5,
+          "sec": 12.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 85,
+          "beat": 26.5,
+          "sec": 13.25,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 85,
+          "beat": 27.5,
+          "sec": 13.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 58,
+          "velocity": 101,
+          "beat": 28,
+          "sec": 14,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 62,
+          "velocity": 101,
+          "beat": 28,
+          "sec": 14,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 65,
+          "velocity": 101,
+          "beat": 28,
+          "sec": 14,
+          "durBeats": 4,
+          "durSec": 2,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 68,
+          "velocity": 101,
+          "beat": 28,
+          "sec": 14,
+          "durBeats": 1.5,
+          "durSec": 0.75,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 68,
+          "velocity": 91,
+          "beat": 29.5,
+          "sec": 14.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 68,
+          "velocity": 91,
+          "beat": 30.5,
+          "sec": 15.25,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        },
+        {
+          "pitch": 68,
+          "velocity": 91,
+          "beat": 31.5,
+          "sec": 15.75,
+          "durBeats": 0.5,
+          "durSec": 0.25,
+          "clip": "C Natural minor"
+        }
+      ],
+      "onsets": [
+        0,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        14,
+        15,
+        16,
+        17.5,
+        18.5,
+        19.5,
+        20,
+        21.5,
+        22.5,
+        23.5,
+        24,
+        25.5,
+        26.5,
+        27.5,
+        28,
+        29.5,
+        30.5,
+        31.5
+      ]
+    },
+    {
+      "id": "synth:beat-phase",
+      "kind": "synth",
+      "params": {
+        "kind": "beat-phase"
+      },
+      "notes": [],
+      "onsets": []
+    },
+    {
+      "id": "synth:bar-phase",
+      "kind": "synth",
+      "params": {
+        "kind": "bar-phase"
+      },
+      "notes": [],
+      "onsets": []
+    },
+    {
+      "id": "synth:cue-steps",
+      "kind": "synth",
+      "params": {
+        "kind": "cue-steps"
+      },
+      "notes": [],
+      "onsets": []
+    }
+  ],
+  "targets": [
+    {
+      "name": "Glow",
+      "slot": "Glow",
+      "binding": "emission",
+      "outputRange": [
+        0.2,
+        1
+      ],
+      "combine": "max"
+    },
+    {
+      "name": "Population",
+      "slot": "Population",
+      "binding": "scale-gate",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "sum"
+    },
+    {
+      "name": "Hue",
+      "slot": "Hue",
+      "binding": "hue",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "max"
+    },
+    {
+      "name": "Drift",
+      "slot": "Drift",
+      "binding": "offset",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "max"
+    },
+    {
+      "name": "Cam-shake",
+      "slot": "CamShake",
+      "binding": "camera",
+      "outputRange": [
+        0,
+        1
+      ],
+      "combine": "max"
+    }
+  ],
+  "routes": [
+    {
+      "source": "track:1-Instrument Rack",
+      "target": "Cam-shake",
+      "mode": "pulse",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true
+    },
+    {
+      "source": "track:2-Serum 2",
+      "target": "Glow",
+      "mode": "follow",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true,
+      "follow": "pitch"
+    },
+    {
+      "source": "synth:beat-phase",
+      "target": "Drift",
+      "mode": "pulse",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true
+    },
+    {
+      "source": "synth:bar-phase",
+      "target": "Hue",
+      "mode": "pulse",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true
+    },
+    {
+      "source": "synth:cue-steps",
+      "target": "Population",
+      "mode": "gate",
+      "attack": 0,
+      "decay": 8,
+      "polyphony": "max",
+      "velocitySensitive": true
+    }
+  ],
+  "cuePoints": [],
+  "warnings": [
+    "Track \"1-Instrument Rack\" has looping clip(s); notes are exported once (not loop-expanded). Consolidate the clip in Live for full coverage.",
+    "Track \"2-Serum 2\" has looping clip(s); notes are exported once (not loop-expanded). Consolidate the clip in Live for full coverage."
+  ]
+}
