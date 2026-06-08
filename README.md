@@ -33,8 +33,10 @@ the grid and every element becomes its own clean, named driver channel.
    - **Export timing for Blender animation…** opens the router dialog. *All*
      tracks in the window are scanned (one gesture captures the multitrack).
      Wire sources → targets, set each route's shaping, pick a rig, **Export**.
-     Writes `…/<storageDirectory>/blender-exports/latest.json` and remembers the
-     routing.
+     A drum track (or any multi-pitch track) can be expanded with the ▸ caret
+     into per-pitch lanes — kick, snare and hats each become their own source
+     (GM drum names where they apply). Writes
+     `…/<storageDirectory>/blender-exports/latest.json` and remembers the routing.
    - **Re-export to Blender (last settings)** re-bakes `latest.json` from the
      current selection with the saved routing — **no dialog**, one click.
 2. **In Blender** — install `blender/ableton_blender_sync.py` (Preferences ▸

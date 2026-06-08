@@ -28,6 +28,13 @@ interface Rig {
   name: string;
   targets: Target[];
 }
+interface Pitch {
+  pitch: number;
+  note: string; // "C1"
+  label: string; // GM drum name when known, else the note name
+  noteCount: number;
+  onsets: number[];
+}
 interface Src {
   id: string;
   kind: SourceKind;
@@ -36,6 +43,8 @@ interface Src {
   color?: number;
   noteCount: number;
   onsets?: number[]; // absolute beats, for the onset meter
+  pitches?: Pitch[]; // track sources with ≥2 distinct pitches (splittable)
+  shortLabel?: string; // compact label for nested split rows
 }
 interface Route {
   source: string;
@@ -61,6 +70,23 @@ interface Ctx {
 
 const ctx: Ctx = (window as unknown as { __ABX_CTX__: Ctx }).__ABX_CTX__;
 
+// split:<name>:<pitch> → owning track source id ("track:<name>"), if present.
+function trackIdForSplit(splitId: string): string | undefined {
+  const rest = splitId.slice("split:".length);
+  const cut = rest.lastIndexOf(":");
+  const name = cut >= 0 ? rest.slice(0, cut) : rest;
+  return ctx.sources.find((s) => s.kind === "track" && s.trackName === name)?.id;
+}
+
+// Tracks whose pitch lanes should start expanded: any with a saved split route.
+const initiallyExpanded = new Set<string>();
+for (const r of ctx.routes) {
+  if (r.source.startsWith("split:")) {
+    const tid = trackIdForSplit(r.source);
+    if (tid) initiallyExpanded.add(tid);
+  }
+}
+
 // ---- mutable state ---------------------------------------------------------
 const state = {
   tab: "map" as "map" | "presets",
@@ -69,6 +95,7 @@ const state = {
   routes: ctx.routes.map(normalize),
   sel: -1, // index into routes; -1 = none selected
   armed: null as string | null, // source id armed for a connect gesture
+  expanded: initiallyExpanded, // track ids shown with their per-pitch lanes
   warnings: ctx.warnings.slice(),
 };
 
@@ -171,13 +198,56 @@ function renderShader(canvas: HTMLCanvasElement, frag: string): void {
 }
 
 // ---- lookups ---------------------------------------------------------------
-const srcById = (id: string) => ctx.sources.find((s) => s.id === id);
+
+// Materialize a single-pitch lane from a track source + one of its pitches.
+// id matches the pure layer's sourceId.split(trackName, pitch).
+function splitSrcFor(track: Src, p: Pitch): Src {
+  const short = p.label === p.note ? p.note : `${p.label} · ${p.note}`;
+  return {
+    id: `split:${track.trackName ?? track.label}:${p.pitch}`,
+    kind: "split",
+    label: `${track.label} · ${p.label}`,
+    ...(track.trackName !== undefined ? { trackName: track.trackName } : {}),
+    ...(track.color !== undefined ? { color: track.color } : {}),
+    noteCount: p.noteCount,
+    onsets: p.onsets,
+    shortLabel: short,
+  };
+}
+
 const tgtByName = (n: string) => state.targets.find((t) => t.name === n);
+
+function srcById(id: string): Src | undefined {
+  const found = patchSources().find((s) => s.id === id);
+  if (found) return found;
+  // A split referenced by a route whose track is collapsed — materialize it.
+  if (id.startsWith("split:")) {
+    const tid = trackIdForSplit(id);
+    const track = tid ? ctx.sources.find((s) => s.id === tid) : undefined;
+    const pitch = Number(id.slice(id.lastIndexOf(":") + 1));
+    const p = track?.pitches?.find((x) => x.pitch === pitch);
+    if (track && p) return splitSrcFor(track, p);
+  }
+  return ctx.sources.find((s) => s.id === id);
+}
 const srcLabel = (id: string) => srcById(id)?.label ?? id;
 
-// Sources that participate in the patchbay (all of them, so any can be wired).
+// The ordered patchbay source list: each track, followed by its pitch lanes
+// when expanded (or already wired), with synth sources last.
 function patchSources(): Src[] {
-  return ctx.sources;
+  const out: Src[] = [];
+  for (const t of ctx.sources) {
+    if (t.kind !== "track") continue;
+    out.push(t);
+    if (!t.pitches?.length) continue;
+    const open = state.expanded.has(t.id);
+    for (const p of t.pitches) {
+      const sid = `split:${t.trackName ?? t.label}:${p.pitch}`;
+      if (open || state.routes.some((r) => r.source === sid)) out.push(splitSrcFor(t, p));
+    }
+  }
+  for (const s of ctx.sources) if (s.kind === "synth") out.push(s);
+  return out;
 }
 
 // ===========================================================================
@@ -269,15 +339,33 @@ function leftCol(): HTMLElement {
     const armed = state.armed === s.id;
     const inSel = state.sel >= 0 && state.routes[state.sel]!.source === s.id;
     const row = el("div", {
-      className: "srcrow" + (s.kind === "synth" ? " synth" : "") + (armed || inSel ? " sel" : " dim"),
+      className:
+        "srcrow" +
+        (s.kind === "synth" ? " synth" : "") +
+        (s.kind === "split" ? " split" : "") +
+        (armed || inSel ? " sel" : " dim"),
     });
+
+    // Expand caret on splittable tracks; a ghost spacer keeps other rows aligned.
+    if (s.kind === "track" && s.pitches?.length) {
+      const open = state.expanded.has(s.id);
+      const caret = el("span", { className: "caret", textContent: open ? "▾" : "▸", title: "Split into pitch lanes" });
+      caret.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleExpand(s.id);
+      });
+      row.append(caret);
+    } else {
+      row.append(el("span", { className: "caret ghost" }));
+    }
+
     const dot = el("span", { className: "dot" });
     const hex = colorHex(s.color);
     if (hex) dot.style.cssText = `background:${hex}`;
     else if (s.kind === "synth") dot.style.cssText = "background:#3a4a44";
     row.append(
       dot,
-      el("span", { className: "nm", textContent: s.label }),
+      el("span", { className: "nm", textContent: s.shortLabel ?? s.label }),
       onsetMeter(s),
       el("span", { className: "ct", textContent: s.kind === "synth" ? "synth" : `${s.noteCount}` }),
     );
@@ -467,9 +555,12 @@ function rightCol(): HTMLElement {
 }
 
 function patchbay(): SVGElement {
-  const W = 560, H = 232, padTop = 22, rowH = 30;
+  const W = 560, padTop = 22, rowH = 30;
   const sources = patchSources();
   const targets = state.targets;
+  // Grow the viewBox so every jack stays visible when tracks are expanded into
+  // pitch lanes (the panel height is fixed; preserveAspectRatio scales to fit).
+  const H = Math.max(232, padTop + 16 + Math.max(sources.length, targets.length) * rowH + 14);
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
 
   const srcX = 150, tgtX = W - 150;
@@ -635,6 +726,12 @@ function footer(): HTMLElement {
 }
 
 // ---- interactions ----------------------------------------------------------
+function toggleExpand(id: string): void {
+  if (state.expanded.has(id)) state.expanded.delete(id);
+  else state.expanded.add(id);
+  render();
+}
+
 function armSource(id: string): void {
   // If a source row is clicked while a route on it is selected, keep selection;
   // otherwise arm it for connecting to a target.

@@ -51,17 +51,26 @@ const ctx = {
   rig: "particle-vfx",
   targets: PARTICLE.targets,
   sources: [
-    { id: "track:Kick", kind: "track", label: "Kick", color: 0xe0556a, noteCount: 16, onsets: every(1) },
-    { id: "track:Bass", kind: "track", label: "Bass", color: 0x5a8fe0, noteCount: 12, onsets: every(1.333) },
-    { id: "track:Hats", kind: "track", label: "Hats", color: 0xe0c050, noteCount: 32, onsets: every(0.5) },
-    { id: "track:Lead", kind: "track", label: "Lead", color: 0x8a6fe0, noteCount: 9, onsets: every(2, 0.25) },
-    { id: "track:Pad", kind: "track", label: "Pad", color: 0x4fb89a, noteCount: 4, onsets: every(4) },
+    // A whole-kit drum track that can be split into per-pad pitch lanes.
+    {
+      id: "track:Drums", kind: "track", label: "Drums", trackName: "Drums", color: 0xe0556a, noteCount: 56, onsets: every(0.5),
+      pitches: [
+        { pitch: 36, note: "C1", label: "Kick", noteCount: 16, onsets: every(1) },
+        { pitch: 38, note: "D1", label: "Snare", noteCount: 8, onsets: every(2, 1) },
+        { pitch: 42, note: "F#1", label: "Closed Hi-Hat", noteCount: 28, onsets: every(0.5) },
+        { pitch: 46, note: "A#1", label: "Open Hi-Hat", noteCount: 4, onsets: every(4, 0.5) },
+      ],
+    },
+    { id: "track:Bass", kind: "track", label: "Bass", trackName: "Bass", color: 0x5a8fe0, noteCount: 12, onsets: every(1.333) },
+    { id: "track:Lead", kind: "track", label: "Lead", trackName: "Lead", color: 0x8a6fe0, noteCount: 9, onsets: every(2, 0.25) },
+    { id: "track:Pad", kind: "track", label: "Pad", trackName: "Pad", color: 0x4fb89a, noteCount: 4, onsets: every(4) },
     { id: "synth:beat-phase", kind: "synth", label: "beat-phase", noteCount: 0, onsets: [] },
     { id: "synth:bar-phase", kind: "synth", label: "bar-phase", noteCount: 0, onsets: [] },
     { id: "synth:cue-steps", kind: "synth", label: "cue-steps", noteCount: 0, onsets: [] },
   ],
   routes: [
-    { source: "track:Kick", target: "Glow", mode: "pulse", attack: 2, decay: 6, polyphony: "max", velocitySensitive: true },
+    // A pre-wired split route — the Drums track should start expanded for it.
+    { source: "split:Drums:36", target: "Glow", mode: "pulse", attack: 2, decay: 6, polyphony: "max", velocitySensitive: true },
     { source: "track:Bass", target: "Glow", mode: "pulse", attack: 0, decay: 10, polyphony: "max", velocitySensitive: true },
     { source: "track:Pad", target: "Drift", mode: "gate", attack: 4, decay: 24, polyphony: "sum", velocitySensitive: false },
     { source: "track:Lead", target: "Hue", mode: "follow", follow: "pitch", attack: 0, decay: 8, polyphony: "max", velocitySensitive: true },

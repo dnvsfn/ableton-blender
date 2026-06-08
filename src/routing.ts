@@ -133,6 +133,40 @@ export const SYNTH_KINDS: { kind: SynthKind; label: string }[] = [
   { kind: "cue-steps", label: "Cue steps (section index)" },
 ];
 
+// ---- pitch naming (for split-by-pitch lanes in the dialog) -----------------
+
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+// General MIDI percussion map (channel-10 standard). Drum Racks don't have to
+// follow it, but it's the right default guess for naming a kit's pads.
+export const GM_DRUM_NAMES: Record<number, string> = {
+  35: "Acoustic Bass Drum", 36: "Kick", 37: "Side Stick", 38: "Snare",
+  39: "Hand Clap", 40: "Electric Snare", 41: "Low Floor Tom", 42: "Closed Hi-Hat",
+  43: "High Floor Tom", 44: "Pedal Hi-Hat", 45: "Low Tom", 46: "Open Hi-Hat",
+  47: "Low-Mid Tom", 48: "Hi-Mid Tom", 49: "Crash 1", 50: "High Tom",
+  51: "Ride 1", 52: "China", 53: "Ride Bell", 54: "Tambourine", 55: "Splash",
+  56: "Cowbell", 57: "Crash 2", 58: "Vibraslap", 59: "Ride 2", 60: "Hi Bongo",
+  61: "Low Bongo", 62: "Mute Hi Conga", 63: "Open Hi Conga", 64: "Low Conga",
+  65: "High Timbale", 66: "Low Timbale", 67: "High Agogo", 68: "Low Agogo",
+  69: "Cabasa", 70: "Maracas", 71: "Short Whistle", 72: "Long Whistle",
+  73: "Short Guiro", 74: "Long Guiro", 75: "Claves", 76: "Hi Wood Block",
+  77: "Low Wood Block", 78: "Mute Cuica", 79: "Open Cuica", 80: "Mute Triangle",
+  81: "Open Triangle",
+};
+
+// MIDI note → name with octave, using Live's default convention (C3 = 60).
+export function noteName(pitch: number): string {
+  const name = NOTE_NAMES[((pitch % 12) + 12) % 12];
+  const octave = Math.floor(pitch / 12) - 2;
+  return `${name}${octave}`;
+}
+
+// Human label for a pitch lane: GM drum name when in the percussion range,
+// otherwise the note name. The note name is always available separately.
+export function pitchLabel(pitch: number): string {
+  return GM_DRUM_NAMES[pitch] ?? noteName(pitch);
+}
+
 // ---- route shaping defaults ------------------------------------------------
 
 export const DEFAULT_ROUTE: Omit<ExportRoute, "source" | "target"> = {
@@ -329,6 +363,15 @@ export function resolveTargets(specs: TargetSpec[]): ExportTarget[] {
   }));
 }
 
+// One distinct pitch within a track — the raw material for a split lane.
+export interface DialogPitch {
+  pitch: number;
+  note: string; // note name with octave, e.g. "C1"
+  label: string; // GM drum name when known, else the note name
+  noteCount: number;
+  onsets: number[];
+}
+
 export interface DialogSource {
   id: string;
   kind: SourceKind;
@@ -337,6 +380,27 @@ export interface DialogSource {
   color?: number;
   noteCount: number;
   onsets?: number[];
+  pitches?: DialogPitch[]; // present on track sources with ≥2 distinct pitches
+}
+
+// Group a track's notes into per-pitch lanes (sorted low→high), each carrying
+// its own count + onsets so the dialog can render meters and wire it directly.
+export function pitchBreakdown(notes: ExportNote[]): DialogPitch[] {
+  const byPitch = new Map<number, ExportNote[]>();
+  for (const n of notes) {
+    const arr = byPitch.get(n.pitch);
+    if (arr) arr.push(n);
+    else byPitch.set(n.pitch, [n]);
+  }
+  return [...byPitch.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([pitch, ns]) => ({
+      pitch,
+      note: noteName(pitch),
+      label: pitchLabel(pitch),
+      noteCount: ns.length,
+      onsets: [...new Set(ns.map((n) => n.beat))].sort((a, b) => a - b),
+    }));
 }
 
 export interface DialogRig {
@@ -383,15 +447,20 @@ export function buildDialogContext(
     : resolveTargets(rig.targets);
 
   const sources: DialogSource[] = [
-    ...base.trackSources.map((s) => ({
-      id: s.id,
-      kind: "track" as const,
-      label: s.trackName ?? s.id,
-      ...(s.trackName !== undefined ? { trackName: s.trackName } : {}),
-      ...(s.color !== undefined ? { color: s.color } : {}),
-      noteCount: s.notes.length,
-      onsets: s.onsets,
-    })),
+    ...base.trackSources.map((s) => {
+      const pitches = pitchBreakdown(s.notes);
+      return {
+        id: s.id,
+        kind: "track" as const,
+        label: s.trackName ?? s.id,
+        ...(s.trackName !== undefined ? { trackName: s.trackName } : {}),
+        ...(s.color !== undefined ? { color: s.color } : {}),
+        noteCount: s.notes.length,
+        onsets: s.onsets,
+        // Only worth splitting when there's more than one pad/pitch to isolate.
+        ...(pitches.length >= 2 ? { pitches } : {}),
+      };
+    }),
     ...SYNTH_KINDS.map((k) => ({
       id: sourceId.synth(k.kind),
       kind: "synth" as const,

@@ -6,6 +6,9 @@ import {
   buildDialogContext,
   resolveTargets,
   normalizeRoute,
+  noteName,
+  pitchLabel,
+  pitchBreakdown,
   splitByPitch,
   synthSource,
   sourceId,
@@ -85,6 +88,40 @@ describe("splitByPitch", () => {
     expect(kick.notes.map((n) => n.beat)).toEqual([0, 4]); // both kicks
     expect(kick.onsets).toEqual([0, 4]);
     expect(kick.color).toBe(0xff0000); // inherits track color
+  });
+});
+
+describe("noteName / pitchLabel", () => {
+  it("names notes with Live's C3=60 octave convention", () => {
+    expect(noteName(60)).toBe("C3");
+    expect(noteName(36)).toBe("C1");
+    expect(noteName(61)).toBe("C#3");
+    expect(noteName(0)).toBe("C-2");
+  });
+
+  it("labels GM drum pitches by name, others by note", () => {
+    expect(pitchLabel(36)).toBe("Kick");
+    expect(pitchLabel(38)).toBe("Snare");
+    expect(pitchLabel(42)).toBe("Closed Hi-Hat");
+    expect(pitchLabel(84)).toBe("C5"); // above the GM percussion range (35–81)
+    expect(pitchLabel(24)).toBe("C0"); // below it
+  });
+});
+
+describe("pitchBreakdown", () => {
+  it("groups a track's notes per pitch, low→high, with counts and onsets", () => {
+    const drums = drumAndPad().trackSources[0]!;
+    const lanes = pitchBreakdown(drums.notes);
+    expect(lanes.map((l) => l.pitch)).toEqual([36, 38, 42]); // sorted
+    expect(lanes.map((l) => l.label)).toEqual(["Kick", "Snare", "Closed Hi-Hat"]);
+    const kick = lanes.find((l) => l.pitch === 36)!;
+    expect(kick.noteCount).toBe(2);
+    expect(kick.onsets).toEqual([0, 4]);
+    expect(kick.note).toBe("C1");
+  });
+
+  it("returns an empty list for no notes", () => {
+    expect(pitchBreakdown([])).toEqual([]);
   });
 });
 
@@ -296,6 +333,15 @@ describe("buildDialogContext", () => {
     expect(drums.noteCount).toBe(4);
     expect(drums.color).toBe(0xff0000);
     expect(drums.onsets).toEqual([0, 1, 2, 4]);
+  });
+
+  it("attaches a pitch breakdown only to multi-pitch track sources", () => {
+    const ctx = buildDialogContext(base(), { defaultFilename: "latest" });
+    const drums = ctx.sources.find((s) => s.label === "Drums")!;
+    const pad = ctx.sources.find((s) => s.label === "Pad")!;
+    expect(drums.pitches?.map((p) => p.label)).toEqual(["Kick", "Snare", "Closed Hi-Hat"]);
+    expect(pad.pitches).toBeUndefined(); // single pitch → nothing to split
+    expect(ctx.sources.find((s) => s.kind === "synth")!.pitches).toBeUndefined();
   });
 
   it("seeds from a saved config (rig, targets, normalized routes)", () => {
