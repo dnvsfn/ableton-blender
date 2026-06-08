@@ -237,7 +237,7 @@ export function activate(activation: ActivationContext) {
         const raw = await context.ui.showModalDialog(
           `data:text/html,${encodeURIComponent(html)}`,
           840,
-          700,
+          830,
         );
         const result = JSON.parse(raw) as DialogResult | null;
         if (!result) return; // Cancel/Escape

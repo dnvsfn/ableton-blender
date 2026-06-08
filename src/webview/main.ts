@@ -398,9 +398,15 @@ function shapingPanel(): HTMLElement {
   const tgt = tgtByName(r.target);
   const wrap = el("div", { className: "shaping" });
 
-  // header line: Kick → Glow  (slot)
+  // header line: "Selected route" + an inline remove (✕), then Kick → Glow (slot)
+  const rmx = el("button", { className: "rmx", textContent: "✕ Remove", title: "Remove route" });
+  rmx.addEventListener("click", () => {
+    state.routes.splice(state.sel, 1);
+    state.sel = -1;
+    render();
+  });
   wrap.append(
-    el("div", { className: "lbl", textContent: "Selected route" }),
+    el("div", { className: "shaphead" }, [el("div", { className: "lbl", textContent: "Selected route" }), rmx]),
     el("div", { className: "selroute" }, [
       el("span", { textContent: srcLabel(r.source) }),
       el("span", { className: "arrow", textContent: "  →  " }),
@@ -482,7 +488,7 @@ function shapingPanel(): HTMLElement {
   hi.addEventListener("change", applyRange);
   wrap.append(field("Output range", rangerow));
 
-  // Polyphony
+  // Polyphony + velocity share a row to keep the panel compact.
   if (r.mode !== "follow") {
     const psel = el("select");
     (["max", "sum", "count"] as Polyphony[]).forEach((p) =>
@@ -491,21 +497,14 @@ function shapingPanel(): HTMLElement {
     psel.addEventListener("change", () => {
       r.polyphony = psel.value as Polyphony;
     });
-    wrap.append(field("Chords (polyphony)", psel));
-
-    // Velocity toggle
-    wrap.append(toggle("Velocity → peak", r.velocitySensitive, (on) => (r.velocitySensitive = on)));
+    const sw = el("div", { className: "sw" + (r.velocitySensitive ? " on" : "") });
+    sw.addEventListener("click", () => {
+      r.velocitySensitive = !r.velocitySensitive;
+      sw.className = "sw" + (r.velocitySensitive ? " on" : "");
+    });
+    wrap.append(el("div", { className: "twocol" }, [field("Chords", psel), field("Velocity → peak", sw)]));
   }
 
-  // Remove route
-  const rm = el("button", { className: "btn", textContent: "Remove route" });
-  rm.style.cssText = "align-self:flex-start;font-size:12px;padding:5px 12px";
-  rm.addEventListener("click", () => {
-    state.routes.splice(state.sel, 1);
-    state.sel = -1;
-    render();
-  });
-  wrap.append(rm);
   return wrap;
 }
 
@@ -515,16 +514,6 @@ function polyLabel(p: Polyphony): string {
 
 function field(label: string, control: Node): HTMLElement {
   return el("div", { className: "field" }, [el("div", { className: "lbl", textContent: label }), control]);
-}
-function toggle(label: string, on: boolean, onChange: (on: boolean) => void): HTMLElement {
-  const sw = el("div", { className: "sw" + (on ? " on" : "") });
-  const row = el("div", { className: "toggle" }, [el("div", { className: "tl", textContent: label }), sw]);
-  sw.addEventListener("click", () => {
-    on = !on;
-    sw.className = "sw" + (on ? " on" : "");
-    onChange(on);
-  });
-  return row;
 }
 
 // ---- right: patchbay + preview --------------------------------------------
@@ -560,7 +549,7 @@ function patchbay(): SVGElement {
   const targets = state.targets;
   // Grow the viewBox so every jack stays visible when tracks are expanded into
   // pitch lanes (the panel height is fixed; preserveAspectRatio scales to fit).
-  const H = Math.max(232, padTop + 16 + Math.max(sources.length, targets.length) * rowH + 14);
+  const H = Math.max(210, padTop + 16 + Math.max(sources.length, targets.length) * rowH + 14);
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
 
   const srcX = 150, tgtX = W - 150;
