@@ -8,6 +8,7 @@ exports, and a Blender scene driven by it.
 | `basic example Project/basic example.als` | The Ableton Live set (122/120 BPM, an Instrument Rack + a Serum track). |
 | `basic example.json` | A schema-v3 export from that set (the router's output — what `latest.json` looks like). |
 | `basic example.blend` | A Blender scene whose objects are driven by the baked channels. |
+| `basic example.mp4` | A 16 s render of the scene — what the export drives (visual only, no audio). |
 
 ## The routing (as exported)
 
@@ -44,3 +45,16 @@ Glow comes from emission + a compositor Bloom node.
 To regenerate `basic example.json` yourself: in Live, select the arrangement
 region, right-click → **Export timing for Blender animation…**, wire the routes,
 **Export**. Then **Auto-sync** in Blender re-bakes on every export.
+
+## Render it (headless)
+
+`basic example.mp4` was produced with (`--enable-autoexec` is required — the
+channel→object bindings are scripted drivers):
+
+```bash
+blender --background "examples/basic example.blend" --enable-autoexec \
+    --render-output "/tmp/abx_frames/f_####" --render-format PNG --render-anim
+ffmpeg -framerate 30 -start_number 1 -i /tmp/abx_frames/f_%04d.png \
+    -c:v libx264 -pix_fmt yuv420p -crf 20 "examples/basic example.mp4"
+```
+

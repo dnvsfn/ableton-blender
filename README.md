@@ -47,6 +47,13 @@ the grid and every element becomes its own clean, named driver channel.
    `glow = gbase + MusicCtrl["Glow"] * beat_pulse`. Re-baking rewrites only the
    `MusicCtrl` fcurves by name — your geometry drivers are never touched.
 
+## Example
+
+[`examples/`](examples/) is a full round-trip: a Live set, its schema-v3 export,
+and a Blender scene driven by it — a glowing icosphere whose emission, hue, spin,
+and camera shake all come from the MIDI. See [`examples/README.md`](examples/README.md);
+`examples/basic example.mp4` is a 16 s render of it.
+
 ## Route shaping
 
 Each source→target route carries:
