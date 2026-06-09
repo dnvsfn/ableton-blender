@@ -123,6 +123,14 @@ describe("pitchBreakdown", () => {
   it("returns an empty list for no notes", () => {
     expect(pitchBreakdown([])).toEqual([]);
   });
+
+  it("prefers drum-rack pad names over the GM/note guess, per pitch", () => {
+    const drums = drumAndPad().trackSources[0]!;
+    const lanes = pitchBreakdown(drums.notes, { 36: "808 Kick", 42: "Trap Hat" });
+    expect(lanes.find((l) => l.pitch === 36)!.label).toBe("808 Kick"); // pad name wins
+    expect(lanes.find((l) => l.pitch === 42)!.label).toBe("Trap Hat");
+    expect(lanes.find((l) => l.pitch === 38)!.label).toBe("Snare"); // no pad name → GM
+  });
 });
 
 describe("synthSource", () => {
@@ -333,6 +341,29 @@ describe("buildDialogContext", () => {
     expect(drums.noteCount).toBe(4);
     expect(drums.color).toBe(0xff0000);
     expect(drums.onsets).toEqual([0, 1, 2, 4]);
+  });
+
+  it("labels split lanes with drum-rack pad names when present", () => {
+    const b = buildBaseExport({
+      bpm: 120,
+      beatsPerBar: 4,
+      window: { startBeat: 0, endBeat: 16 },
+      cuePoints: [],
+      tracks: [
+        {
+          ...midiTrack("Beat", [
+            clip([
+              { pitch: 36, startTime: 0, duration: 1 },
+              { pitch: 39, startTime: 1, duration: 1 }, // GM "Hand Clap"
+            ]),
+          ]),
+          padNames: { 36: "808 Kick", 39: "Vinyl Clap" },
+        },
+      ],
+    });
+    const ctx = buildDialogContext(b, { defaultFilename: "latest" });
+    const beat = ctx.sources.find((s) => s.label === "Beat")!;
+    expect(beat.pitches?.map((p) => p.label)).toEqual(["808 Kick", "Vinyl Clap"]);
   });
 
   it("attaches a pitch breakdown only to multi-pitch track sources", () => {

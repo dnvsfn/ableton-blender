@@ -13,6 +13,7 @@
 // file is the thin SDK shell: resolve selection → read → build → dialog → write.
 import {
   initialize,
+  DrumRack,
   MidiClip,
   MidiTrack,
   type ActivationContext,
@@ -97,6 +98,29 @@ function readCuePoints(context: ExtensionContext<"1.0.0">): CueInput[] {
   return out;
 }
 
+// Pad names by trigger pitch for a track's Drum Rack, so split-by-pitch lanes
+// show the real pads ("Kick", "808 Clap") instead of GM/note-name guesses. The
+// SDK exposes a pad's trigger note (DrumChain.receivingNote) but not the pad's
+// own name, so we use the name of the first device on the pad's chain (usually
+// the Simpler/sample). Defensive: any shape surprise degrades to "no pad names".
+function readDrumPadNames(track: MidiTrack<"1.0.0">): Record<number, string> | undefined {
+  try {
+    const rack = track.devices.find((d) => d instanceof DrumRack) as DrumRack<"1.0.0"> | undefined;
+    if (!rack) return undefined;
+    const names: Record<number, string> = {};
+    for (const chain of rack.chains) {
+      const pitch = num(chain.receivingNote);
+      if (!Number.isInteger(pitch)) continue;
+      const name = chain.devices[0]?.name?.trim();
+      if (name) names[pitch] = name;
+    }
+    return Object.keys(names).length ? names : undefined;
+  } catch (err) {
+    console.warn(`[${ID}] could not read drum pads for "${track.name}":`, err);
+    return undefined;
+  }
+}
+
 // Collect MIDI tracks with at least one clip overlapping [start, end). Audio
 // tracks are skipped — they carry no note data, and per-stem amplitude is a
 // separate (planned) feature.
@@ -141,6 +165,7 @@ function collectTracks(
     }
 
     if (clips.length === 0) return;
+    const padNames = readDrumPadNames(track);
     tracks.push({
       index,
       name: track.name,
@@ -148,6 +173,7 @@ function collectTracks(
       muted: track.mute,
       soloed: track.solo,
       clips,
+      ...(padNames ? { padNames } : {}),
     });
   });
   return tracks;

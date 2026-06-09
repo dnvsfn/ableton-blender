@@ -39,6 +39,7 @@ export interface ExportSource {
   trackName?: string; // present for track/split
   color?: number; // Live packed color, when available (track/split)
   params?: Record<string, number | string>; // split: {pitch}; synth: {kind}
+  padNames?: Record<number, string>; // drum-rack pad names by pitch (track only)
   notes: ExportNote[]; // empty for synth
   onsets: number[]; // sorted absolute beats of note starts
 }
@@ -222,6 +223,7 @@ export function buildBaseExport(opts: BuildExportOptions): BaseExport {
       kind: "track" as const,
       trackName: t.name,
       ...(t.color !== undefined ? { color: t.color } : {}),
+      ...(t.padNames ? { padNames: t.padNames } : {}),
       notes: t.notes,
       onsets: t.onsets,
     }));
@@ -385,7 +387,9 @@ export interface DialogSource {
 
 // Group a track's notes into per-pitch lanes (sorted low→high), each carrying
 // its own count + onsets so the dialog can render meters and wire it directly.
-export function pitchBreakdown(notes: ExportNote[]): DialogPitch[] {
+// `padNames` (a drum rack's pad-name-by-pitch) takes precedence over the GM
+// guess so a Drum Rack's lanes show its real pad names.
+export function pitchBreakdown(notes: ExportNote[], padNames?: Record<number, string>): DialogPitch[] {
   const byPitch = new Map<number, ExportNote[]>();
   for (const n of notes) {
     const arr = byPitch.get(n.pitch);
@@ -397,7 +401,7 @@ export function pitchBreakdown(notes: ExportNote[]): DialogPitch[] {
     .map(([pitch, ns]) => ({
       pitch,
       note: noteName(pitch),
-      label: pitchLabel(pitch),
+      label: padNames?.[pitch] ?? pitchLabel(pitch),
       noteCount: ns.length,
       onsets: [...new Set(ns.map((n) => n.beat))].sort((a, b) => a - b),
     }));
@@ -448,7 +452,7 @@ export function buildDialogContext(
 
   const sources: DialogSource[] = [
     ...base.trackSources.map((s) => {
-      const pitches = pitchBreakdown(s.notes);
+      const pitches = pitchBreakdown(s.notes, s.padNames);
       return {
         id: s.id,
         kind: "track" as const,

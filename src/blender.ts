@@ -50,6 +50,9 @@ export interface TrackInput {
   muted: boolean;
   soloed: boolean;
   clips: ClipInput[]; // audio tracks carry clips with empty notes
+  // Drum-rack pad names by trigger pitch (e.g. {36:"Kick",38:"Snare"}), read
+  // from the track's Drum Rack device when present — used to label split lanes.
+  padNames?: Record<number, string>;
 }
 
 export interface CueInput {
@@ -94,6 +97,7 @@ export interface ExportTrack {
   noteCount: number;
   notes: ExportNote[];
   onsets: number[]; // sorted absolute beats of note starts (handy for triggers)
+  padNames?: Record<number, string>; // drum-rack pad names by trigger pitch
 }
 
 export interface ExportCue {
@@ -226,6 +230,7 @@ export function buildExport(opts: BuildExportOptions): BlenderExport {
       noteCount: notes.length,
       notes,
       onsets,
+      ...(track.padNames ? { padNames: track.padNames } : {}),
     });
   }
 
