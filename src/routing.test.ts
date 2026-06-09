@@ -109,11 +109,12 @@ describe("noteName / pitchLabel", () => {
 });
 
 describe("pitchBreakdown", () => {
-  it("groups a track's notes per pitch, low→high, with counts and onsets", () => {
+  it("groups a track's notes per pitch low→high, labeling by NOTE NAME (no GM guess)", () => {
     const drums = drumAndPad().trackSources[0]!;
     const lanes = pitchBreakdown(drums.notes);
     expect(lanes.map((l) => l.pitch)).toEqual([36, 38, 42]); // sorted
-    expect(lanes.map((l) => l.label)).toEqual(["Kick", "Snare", "Closed Hi-Hat"]);
+    // No padNames → plain note names, even though these land in the GM range.
+    expect(lanes.map((l) => l.label)).toEqual(["C1", "D1", "F#1"]);
     const kick = lanes.find((l) => l.pitch === 36)!;
     expect(kick.noteCount).toBe(2);
     expect(kick.onsets).toEqual([0, 4]);
@@ -124,12 +125,12 @@ describe("pitchBreakdown", () => {
     expect(pitchBreakdown([])).toEqual([]);
   });
 
-  it("prefers drum-rack pad names over the GM/note guess, per pitch", () => {
+  it("uses drum-rack pad names per pitch, note name where a pad name is absent", () => {
     const drums = drumAndPad().trackSources[0]!;
     const lanes = pitchBreakdown(drums.notes, { 36: "808 Kick", 42: "Trap Hat" });
     expect(lanes.find((l) => l.pitch === 36)!.label).toBe("808 Kick"); // pad name wins
     expect(lanes.find((l) => l.pitch === 42)!.label).toBe("Trap Hat");
-    expect(lanes.find((l) => l.pitch === 38)!.label).toBe("Snare"); // no pad name → GM
+    expect(lanes.find((l) => l.pitch === 38)!.label).toBe("D1"); // no pad name → note name
   });
 });
 
@@ -370,7 +371,8 @@ describe("buildDialogContext", () => {
     const ctx = buildDialogContext(base(), { defaultFilename: "latest" });
     const drums = ctx.sources.find((s) => s.label === "Drums")!;
     const pad = ctx.sources.find((s) => s.label === "Pad")!;
-    expect(drums.pitches?.map((p) => p.label)).toEqual(["Kick", "Snare", "Closed Hi-Hat"]);
+    // drumAndPad() carries no padNames (not a Drum Rack) → note-name lanes.
+    expect(drums.pitches?.map((p) => p.label)).toEqual(["C1", "D1", "F#1"]);
     expect(pad.pitches).toBeUndefined(); // single pitch → nothing to split
     expect(ctx.sources.find((s) => s.kind === "synth")!.pitches).toBeUndefined();
   });

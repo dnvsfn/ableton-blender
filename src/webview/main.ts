@@ -547,10 +547,14 @@ function patchbay(): SVGElement {
   const W = 560, padTop = 22, rowH = 30;
   const sources = patchSources();
   const targets = state.targets;
-  // Grow the viewBox so every jack stays visible when tracks are expanded into
-  // pitch lanes (the panel height is fixed; preserveAspectRatio scales to fit).
-  const H = Math.max(210, padTop + 16 + Math.max(sources.length, targets.length) * rowH + 14);
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
+  // Render at NATURAL pixel height (rowH per row) and let the panel scroll, so
+  // many pitch lanes never get vertically squished. Inline height overrides the
+  // ".panel svg { height:100% }" rule; preserveAspectRatio="none" only stretches
+  // horizontally (vertical is 1:1 because the pixel height matches the viewBox).
+  const H = padTop + 16 + Math.max(sources.length, targets.length) * rowH + 14;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" }) as SVGSVGElement;
+  svg.style.width = "100%";
+  svg.style.height = `${H}px`;
 
   const srcX = 150, tgtX = W - 150;
   const srcY = (i: number) => padTop + 16 + i * rowH;
@@ -583,24 +587,26 @@ function patchbay(): SVGElement {
     svg.appendChild(path);
   });
 
-  // source jacks
+  // source jacks — drag from one to a target jack to wire (or click to arm).
   sources.forEach((s, i) => {
     const y = srcY(i);
     const armed = state.armed === s.id;
     const g = svgEl("g", {});
-    (g as SVGElement).style.cursor = "pointer";
+    g.setAttribute("data-src", s.id);
+    (g as SVGElement).style.cursor = "grab";
     g.appendChild(svgEl("circle", { cx: srcX, cy: y, r: armed ? 6 : 4.5, fill: armed ? "#f0a868" : "#46707f", stroke: "#0f1316", "stroke-width": 1.5 }));
     const t = text(srcX - 12, y + 3.5, s.label, armed ? "#f0a868" : "#cdd6dc", 11, "end");
     t.setAttribute("font-family", "JetBrains Mono, monospace");
     g.appendChild(t);
-    g.addEventListener("click", () => armSource(s.id));
+    g.addEventListener("pointerdown", (ev) => beginDrag(svg, s.id, srcX + 6, y, ev as PointerEvent));
     svg.appendChild(g);
   });
 
-  // target jacks
+  // target jacks — click to connect the armed source, or a drag drop-zone.
   targets.forEach((t, i) => {
     const y = tgtY(i);
     const g = svgEl("g", {});
+    g.setAttribute("data-target", t.name);
     (g as SVGElement).style.cursor = "pointer";
     g.appendChild(svgEl("circle", { cx: tgtX, cy: y, r: 4.5, fill: "#caa06a", stroke: "#0f1316", "stroke-width": 1.5 }));
     const lbl = text(tgtX + 12, y + 3.5, t.name, "#e7cba0", 12, "start");
@@ -613,6 +619,58 @@ function patchbay(): SVGElement {
   });
 
   return svg;
+}
+
+// Map a client (screen) point into the patchbay SVG's user coordinate space.
+function clientToSvg(svg: SVGSVGElement, cx: number, cy: number): { x: number; y: number } {
+  const pt = svg.createSVGPoint();
+  pt.x = cx;
+  pt.y = cy;
+  const m = svg.getScreenCTM();
+  if (!m) return { x: 0, y: 0 };
+  const p = pt.matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+
+// Drag a patch cable from a source jack: a dashed cable follows the pointer;
+// dropping on a target jack wires it, a click (no drag) just arms the source.
+function beginDrag(svg: SVGSVGElement, sourceId: string, x0: number, y0: number, ev: PointerEvent): void {
+  ev.preventDefault();
+  state.armed = sourceId;
+  let moved = false;
+  const temp = svgEl("path", {
+    d: "",
+    fill: "none",
+    stroke: "#f0a868",
+    "stroke-width": 2,
+    "stroke-dasharray": "5 4",
+    "stroke-linecap": "round",
+  });
+  (temp as SVGElement).style.pointerEvents = "none";
+  svg.appendChild(temp);
+
+  const move = (e: PointerEvent) => {
+    const p = clientToSvg(svg, e.clientX, e.clientY);
+    if (Math.abs(p.x - x0) > 3 || Math.abs(p.y - y0) > 3) moved = true;
+    const mx = (x0 + p.x) / 2;
+    temp.setAttribute("d", `M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${p.y}, ${p.x} ${p.y}`);
+  };
+  const up = (e: PointerEvent) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    temp.remove();
+    const elt = document.elementFromPoint(e.clientX, e.clientY) as Element | null;
+    const target = elt?.closest("[data-target]")?.getAttribute("data-target");
+    const onSelf = elt?.closest("[data-src]")?.getAttribute("data-src") === sourceId;
+    if (target) makeRoute(sourceId, target); // dropped on a target → wire it
+    else if (!moved || onSelf) render(); // a click → leave it armed for click-to-connect
+    else {
+      state.armed = null; // dragged to nowhere → cancel
+      render();
+    }
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
 }
 
 function text(x: number, y: number, content: string, fill: string, size: number, anchor: string): SVGElement {
@@ -731,25 +789,28 @@ function armSource(id: string): void {
   render();
 }
 
-function connectTo(target: string): void {
-  if (!state.armed) {
-    // no source armed → if a route is selected, retarget it
-    if (state.sel >= 0 && state.routes[state.sel]) {
-      state.routes[state.sel]!.target = target;
-      render();
-    }
-    return;
-  }
-  // avoid exact duplicate edge
-  const exists = state.routes.findIndex((r) => r.source === state.armed && r.target === target);
-  if (exists >= 0) {
-    state.sel = exists;
-  } else {
-    state.routes.push(normalize({ source: state.armed, target }));
+// Create (or re-select) a source→target route, then clear the armed source.
+function makeRoute(source: string, target: string): void {
+  const exists = state.routes.findIndex((r) => r.source === source && r.target === target);
+  if (exists >= 0) state.sel = exists; // avoid a duplicate edge
+  else {
+    state.routes.push(normalize({ source, target }));
     state.sel = state.routes.length - 1;
   }
   state.armed = null;
   render();
+}
+
+function connectTo(target: string): void {
+  if (state.armed) {
+    makeRoute(state.armed, target);
+    return;
+  }
+  // no source armed → if a route is selected, retarget it
+  if (state.sel >= 0 && state.routes[state.sel]) {
+    state.routes[state.sel]!.target = target;
+    render();
+  }
 }
 
 function changeRig(id: string): void {

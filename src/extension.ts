@@ -33,6 +33,7 @@ import {
   applyRouting,
   buildBaseExport,
   buildDialogContext,
+  pitchLabel,
   summarizeV3,
   type DialogResult,
   type RoutingConfig,
@@ -111,8 +112,10 @@ function readDrumPadNames(track: MidiTrack<"1.0.0">): Record<number, string> | u
     for (const chain of rack.chains) {
       const pitch = num(chain.receivingNote);
       if (!Number.isInteger(pitch)) continue;
-      const name = chain.devices[0]?.name?.trim();
-      if (name) names[pitch] = name;
+      // Prefer the pad's first device name; fall back to the GM drum name (and,
+      // for non-GM pitches, the note name) so every pad of a real Drum Rack is
+      // named — that's the signal pitchBreakdown uses to drum-name a lane.
+      names[pitch] = chain.devices[0]?.name?.trim() || pitchLabel(pitch);
     }
     return Object.keys(names).length ? names : undefined;
   } catch (err) {
@@ -263,7 +266,7 @@ export function activate(activation: ActivationContext) {
         const raw = await context.ui.showModalDialog(
           `data:text/html,${encodeURIComponent(html)}`,
           840,
-          830,
+          860,
         );
         const result = JSON.parse(raw) as DialogResult | null;
         if (!result) return; // Cancel/Escape

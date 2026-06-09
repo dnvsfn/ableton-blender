@@ -62,7 +62,16 @@ const ctx = {
       ],
     },
     { id: "track:Bass", kind: "track", label: "Bass", trackName: "Bass", color: 0x5a8fe0, noteCount: 12, onsets: every(1.333) },
-    { id: "track:Lead", kind: "track", label: "Lead", trackName: "Lead", color: 0x8a6fe0, noteCount: 9, onsets: every(2, 0.25) },
+    // A melodic (non-drum) multi-pitch track: lanes are plain NOTE NAMES, never
+    // GM drum names — even though the pitches fall in the GM percussion range.
+    {
+      id: "track:Serum", kind: "track", label: "Serum", trackName: "Serum", color: 0x8a6fe0, noteCount: 14, onsets: every(1, 0.25),
+      pitches: [
+        { pitch: 48, note: "C2", label: "C2", noteCount: 4, onsets: every(4, 0.25) },
+        { pitch: 51, note: "D#2", label: "D#2", noteCount: 5, onsets: every(3, 0.25) },
+        { pitch: 55, note: "G2", label: "G2", noteCount: 5, onsets: every(3, 1.25) },
+      ],
+    },
     { id: "track:Pad", kind: "track", label: "Pad", trackName: "Pad", color: 0x4fb89a, noteCount: 4, onsets: every(4) },
     { id: "synth:beat-phase", kind: "synth", label: "beat-phase", noteCount: 0, onsets: [] },
     { id: "synth:bar-phase", kind: "synth", label: "bar-phase", noteCount: 0, onsets: [] },
@@ -73,7 +82,7 @@ const ctx = {
     { source: "split:Drums:36", target: "Glow", mode: "pulse", attack: 2, decay: 6, polyphony: "max", velocitySensitive: true },
     { source: "track:Bass", target: "Glow", mode: "pulse", attack: 0, decay: 10, polyphony: "max", velocitySensitive: true },
     { source: "track:Pad", target: "Drift", mode: "gate", attack: 4, decay: 24, polyphony: "sum", velocitySensitive: false },
-    { source: "track:Lead", target: "Hue", mode: "follow", follow: "pitch", attack: 0, decay: 8, polyphony: "max", velocitySensitive: true },
+    { source: "track:Serum", target: "Hue", mode: "follow", follow: "pitch", attack: 0, decay: 8, polyphony: "max", velocitySensitive: true },
   ],
   warnings: [],
 };

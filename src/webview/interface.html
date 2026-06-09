@@ -60,7 +60,8 @@
       .divider { height: 1px; background: var(--border2); }
 
       /* ---- track / source list ------------------------------------------- */
-      .srclist { display: flex; flex-direction: column; gap: 3px; }
+      .srclist { display: flex; flex-direction: column; gap: 3px;
+                 max-height: 290px; overflow-y: auto; overflow-x: hidden; }
       .srcrow { display: flex; align-items: center; gap: 9px; padding: 5px 9px;
                 border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
       .srcrow:hover { background: #181d22; }
@@ -73,10 +74,12 @@
       .srcrow .meter { width: 90px; height: 14px; flex: none; }
       .srcrow.synth .nm { font-style: italic; color: var(--text3); }
       /* expand caret + nested pitch (split) lanes */
-      .srcrow .caret { width: 12px; flex: none; text-align: center; font-size: 9px;
-                       color: var(--dim2); cursor: pointer; user-select: none; }
-      .srcrow .caret:hover { color: var(--accent-soft); }
-      .srcrow .caret.ghost { cursor: default; }
+      .srcrow .caret { width: 20px; height: 20px; flex: none; display: flex;
+                       align-items: center; justify-content: center; font-size: 14px;
+                       line-height: 1; color: var(--text3); cursor: pointer;
+                       user-select: none; border-radius: 5px; margin: -2px 0; }
+      .srcrow .caret:hover { color: var(--accent-soft); background: #1d242a; }
+      .srcrow .caret.ghost { cursor: default; background: none; }
       .srcrow.split { margin-left: 16px; }
       .srcrow.split .nm { font-weight: 400; color: var(--text3);
                           font-family: var(--mono); font-size: 11px; }
@@ -128,9 +131,12 @@
       /* ---- panels: routing + preview ------------------------------------- */
       .panel { background: var(--panel); border: 1px solid var(--border2);
                border-radius: 8px; position: relative; }
-      .routing { height: 210px; }
+      /* the patchbay grows to fit its jacks (no squish, no inner scrollbar) */
+      .routing { min-height: 150px; }
       .preview { height: 130px; }
       .panel svg { display: block; width: 100%; height: 100%; }
+      /* no I-beam / text selection over jacks + cables */
+      .panel svg, .panel svg text { -webkit-user-select: none; user-select: none; cursor: default; }
       .jack { font-family: var(--mono); font-size: 11px; cursor: pointer; }
       .prevhead { display: flex; align-items: center; justify-content: space-between; }
       .legendwrap { display: flex; gap: 12px; font-family: var(--mono);

@@ -387,8 +387,11 @@ export interface DialogSource {
 
 // Group a track's notes into per-pitch lanes (sorted low→high), each carrying
 // its own count + onsets so the dialog can render meters and wire it directly.
-// `padNames` (a drum rack's pad-name-by-pitch) takes precedence over the GM
-// guess so a Drum Rack's lanes show its real pad names.
+// Lanes are labeled with the note name by default; `padNames` (a Drum Rack's
+// pad-name-by-pitch, supplied by the extension only for actual Drum Racks)
+// overrides per pitch. GM drum names are NOT applied here — a melodic track
+// whose pitches happen to fall in the GM percussion range must stay note-named;
+// the GM guess belongs to drum-pad labeling in the extension (see pitchLabel).
 export function pitchBreakdown(notes: ExportNote[], padNames?: Record<number, string>): DialogPitch[] {
   const byPitch = new Map<number, ExportNote[]>();
   for (const n of notes) {
@@ -401,7 +404,7 @@ export function pitchBreakdown(notes: ExportNote[], padNames?: Record<number, st
     .map(([pitch, ns]) => ({
       pitch,
       note: noteName(pitch),
-      label: padNames?.[pitch] ?? pitchLabel(pitch),
+      label: padNames?.[pitch] ?? noteName(pitch),
       noteCount: ns.length,
       onsets: [...new Set(ns.map((n) => n.beat))].sort((a, b) => a - b),
     }));
