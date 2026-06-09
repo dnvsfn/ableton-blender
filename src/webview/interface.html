@@ -74,9 +74,9 @@
       .srcrow .meter { width: 90px; height: 14px; flex: none; }
       .srcrow.synth .nm { font-style: italic; color: var(--text3); }
       /* expand caret + nested pitch (split) lanes */
-      .srcrow .caret { width: 20px; height: 20px; flex: none; display: flex;
-                       align-items: center; justify-content: center; font-size: 14px;
-                       line-height: 1; color: var(--text3); cursor: pointer;
+      .srcrow .caret { width: 24px; height: 24px; flex: none; display: flex;
+                       align-items: center; justify-content: center; font-size: 19px;
+                       line-height: 1; color: var(--text2); cursor: pointer;
                        user-select: none; border-radius: 5px; margin: -2px 0; }
       .srcrow .caret:hover { color: var(--accent-soft); background: #1d242a; }
       .srcrow .caret.ghost { cursor: default; background: none; }
@@ -138,6 +138,14 @@
       /* no I-beam / text selection over jacks + cables */
       .panel svg, .panel svg text { -webkit-user-select: none; user-select: none; cursor: default; }
       .jack { font-family: var(--mono); font-size: 11px; cursor: pointer; }
+      /* patch cables: colored per source track (stroke set inline), with animated
+         hover + selected emphasis. `color` is set inline to the same hex so the
+         selected glow (drop-shadow currentColor) matches the cable. */
+      .routing svg .cable { fill: none; opacity: 0.72; stroke-width: 1.5;
+        transition: stroke-width .14s ease, opacity .14s ease, filter .14s ease; }
+      .routing svg .cable:hover { opacity: 1; stroke-width: 2.2; filter: brightness(1.3); }
+      .routing svg .cable.sel { opacity: 1; stroke-width: 2.6;
+        filter: drop-shadow(0 0 4px currentColor) brightness(1.08); }
       .prevhead { display: flex; align-items: center; justify-content: space-between; }
       .legendwrap { display: flex; gap: 12px; font-family: var(--mono);
                     font-size: 10px; color: var(--dim2); }

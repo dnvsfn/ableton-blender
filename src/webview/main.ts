@@ -564,21 +564,25 @@ function patchbay(): SVGElement {
   svg.appendChild(text(18, 16, "SOURCES", "#5a6670", 10, "start"));
   svg.appendChild(text(W - 18, 16, "TARGETS · BLENDER", "#6e5a44", 10, "end"));
 
-  // cables first (under jacks)
+  // cables first (under jacks). Each cable carries its SOURCE track's color;
+  // hover/selected emphasis (width, opacity, glow) is animated in CSS — see
+  // ".routing svg .cable" in interface.html. The currentColor glow on a selected
+  // cable comes from the inline `color` set to the same hex.
   state.routes.forEach((r, idx) => {
     const si = sources.findIndex((s) => s.id === r.source);
     const ti = targets.findIndex((t) => t.name === r.target);
     if (si < 0 || ti < 0) return;
     const x1 = srcX + 6, y1 = srcY(si), x2 = tgtX - 6, y2 = tgtY(ti);
     const mx = (x1 + x2) / 2;
+    const cc = colorHex(sources[si]!.color) ?? "#46707f";
     const path = svgEl("path", {
       d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`,
       fill: "none",
-      stroke: idx === state.sel ? "#f0a868" : "#3c5260",
-      "stroke-width": idx === state.sel ? 2.2 : 1.4,
+      stroke: cc,
       "stroke-linecap": "round",
     });
-    (path as SVGElement).style.cursor = "pointer";
+    path.setAttribute("class", "cable" + (idx === state.sel ? " sel" : ""));
+    (path as SVGElement).style.cssText = `cursor:pointer;color:${cc}`;
     path.addEventListener("click", () => {
       state.sel = idx;
       state.armed = null;
@@ -594,27 +598,29 @@ function patchbay(): SVGElement {
     const g = svgEl("g", {});
     g.setAttribute("data-src", s.id);
     (g as SVGElement).style.cursor = "grab";
-    g.appendChild(svgEl("circle", { cx: srcX, cy: y, r: armed ? 6 : 4.5, fill: armed ? "#f0a868" : "#46707f", stroke: "#0f1316", "stroke-width": 1.5 }));
+    // jack fill tints to the track color so jack ↔ cable read as one channel
+    const jackFill = armed ? "#f0a868" : (colorHex(s.color) ?? "#46707f");
+    g.appendChild(svgEl("circle", { cx: srcX, cy: y, r: armed ? 6 : 4.5, fill: jackFill, stroke: "#0f1316", "stroke-width": 1.5 }));
     const t = text(srcX - 12, y + 3.5, s.label, armed ? "#f0a868" : "#cdd6dc", 11, "end");
-    t.setAttribute("font-family", "JetBrains Mono, monospace");
+    t.setAttribute("font-weight", "500"); // legible Inter (text() default), not mono
     g.appendChild(t);
     g.addEventListener("pointerdown", (ev) => beginDrag(svg, s.id, srcX + 6, y, ev as PointerEvent));
     svg.appendChild(g);
   });
 
-  // target jacks — click to connect the armed source, or a drag drop-zone.
+  // target jacks — drag back to a source jack to wire (reverse direction), drop
+  // on a target drop-zone, or click to connect the armed source.
   targets.forEach((t, i) => {
     const y = tgtY(i);
     const g = svgEl("g", {});
     g.setAttribute("data-target", t.name);
-    (g as SVGElement).style.cursor = "pointer";
+    (g as SVGElement).style.cursor = "grab";
     g.appendChild(svgEl("circle", { cx: tgtX, cy: y, r: 4.5, fill: "#caa06a", stroke: "#0f1316", "stroke-width": 1.5 }));
     const lbl = text(tgtX + 12, y + 3.5, t.name, "#e7cba0", 12, "start");
     g.appendChild(lbl);
-    const sub = text(tgtX + 12, y + 16, `→ ${t.binding ?? "driver"} · ${t.combine}`, "#6b757c", 9, "start");
-    sub.setAttribute("font-family", "JetBrains Mono, monospace");
+    const sub = text(tgtX + 12, y + 16, `→ ${t.binding ?? "driver"} · ${t.combine}`, "#6b757c", 9.5, "start");
     g.appendChild(sub);
-    g.addEventListener("click", () => connectTo(t.name));
+    g.addEventListener("pointerdown", (ev) => beginDragTarget(svg, t.name, tgtX - 6, y, ev as PointerEvent));
     svg.appendChild(g);
   });
 
@@ -673,6 +679,43 @@ function beginDrag(svg: SVGSVGElement, sourceId: string, x0: number, y0: number,
   window.addEventListener("pointerup", up);
 }
 
+// Reverse of beginDrag: drag a cable from a target jack back to a source jack.
+// Dropping on a source jack wires it; a click (no drag) keeps the old behavior
+// (connect an armed source, or retarget the selected route).
+function beginDragTarget(svg: SVGSVGElement, targetName: string, x0: number, y0: number, ev: PointerEvent): void {
+  ev.preventDefault();
+  let moved = false;
+  const temp = svgEl("path", {
+    d: "",
+    fill: "none",
+    stroke: "#f0a868",
+    "stroke-width": 2,
+    "stroke-dasharray": "5 4",
+    "stroke-linecap": "round",
+  });
+  (temp as SVGElement).style.pointerEvents = "none";
+  svg.appendChild(temp);
+
+  const move = (e: PointerEvent) => {
+    const p = clientToSvg(svg, e.clientX, e.clientY);
+    if (Math.abs(p.x - x0) > 3 || Math.abs(p.y - y0) > 3) moved = true;
+    const mx = (x0 + p.x) / 2;
+    temp.setAttribute("d", `M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${p.y}, ${p.x} ${p.y}`);
+  };
+  const up = (e: PointerEvent) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    temp.remove();
+    const elt = document.elementFromPoint(e.clientX, e.clientY) as Element | null;
+    const source = elt?.closest("[data-src]")?.getAttribute("data-src");
+    if (source) makeRoute(source, targetName); // dropped on a source → wire it
+    else if (!moved) connectTo(targetName); // a click → arm/retarget as before
+    else render(); // dragged to nowhere → no-op
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
 function text(x: number, y: number, content: string, fill: string, size: number, anchor: string): SVGElement {
   const t = svgEl("text", { x, y, fill, "font-size": size, "text-anchor": anchor, "font-family": "Inter, sans-serif" });
   t.textContent = content;
@@ -703,7 +746,8 @@ function previewSvg(): SVGElement {
   const X = (b: number) => pad + Math.max(0, Math.min(1, (b - start) / span)) * (W - 2 * pad);
   const amp = baseY - topY;
 
-  const col = "#cfe7f0";
+  // Preview curve takes the selected channel's track color (matches its cable).
+  const col = colorHex(s?.color) ?? "#cfe7f0";
   if (r.mode === "follow") {
     // stepped line across onsets
     const pts: string[] = [];
