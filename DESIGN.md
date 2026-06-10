@@ -1,8 +1,10 @@
 # Ableton → Blender — Design Spec
 
-Status: **design locked, pre-build** (2026-06-04). Consolidates the decisions from
-the design conversation. Visual exploration lives in `design/extension.pen`
-(v1 = first table, v2 = mapping-flow, v3 = full feature set).
+Status: **built & verified live** (2026-06-09). The schema-v3 pipeline ships as
+the **v6.1 three-tab router** (*Tracks & sources · Patch targets · Rig presets*),
+run end-to-end in real Live 12 + Blender 5.1. This doc consolidates the original
+design decisions; visual exploration lives in `design/extension.pen` (v1 = first
+table, v2 = mapping-flow, v3 = full feature set, v6/v6.1 = the shipped dialog).
 
 ## Purpose
 

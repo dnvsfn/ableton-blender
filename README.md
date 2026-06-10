@@ -11,15 +11,14 @@ by a *rig*) through **routes** that carry per-route shaping. The Blender add-on
 bakes each target onto a custom property of a `MusicCtrl` empty; your shaders /
 geometry read those properties through drivers you wire once per rig.
 
-> **Status (2026-06-05): pre-release.** Schema v3 (sources/targets/routes) logic
-> + the v6 two-pane router dialog + the Blender auto-sync add-on are built and
-> verified offline (unit tests + the bake math against `blender/sample-export.json`;
-> the dialog in Chrome via the DevTools MCP). **Not yet run end-to-end in a live
-> Live/Blender session.** See **[DESIGN.md](DESIGN.md)** for the full spec and
-> build order.
+> **Status (2026-06-09): v6.1, verified live — publishing soon.** Schema v3
+> (sources/targets/routes), the **v6.1 three-tab router dialog** (*Tracks &
+> sources · Patch targets · Rig presets*), and the Blender auto-sync add-on are
+> built and **run end-to-end in real Live 12 + Blender 5.1**. See
+> **[DESIGN.md](DESIGN.md)** for the full spec and build order.
 >
-> **Private for now** (`github.com/ecarter/ableton-blender`) — open-sourced once
-> it's finished and tested; watch the Discord for the public release.
+> **Private for now** (`github.com/ecarter/ableton-blender`) — going public
+> shortly; watch the Discord for the release.
 
 ## Why
 
@@ -30,14 +29,21 @@ the grid and every element becomes its own clean, named driver channel.
 ## Workflow
 
 1. **In Live** — make a time selection in the Arrangement, right-click it:
-   - **Export timing for Blender animation…** opens the router dialog. *All*
-     tracks in the window are scanned (one gesture captures the multitrack).
-     Wire sources → targets, set each route's shaping, pick a rig, **Export**.
-     A drum track (or any multi-pitch track) can be expanded with the ▸ caret
-     into per-pitch lanes — kick, snare and hats each become their own source.
-     Lanes on a Drum Rack are named from its pads; otherwise they fall back to
-     GM drum names, then the note name. Writes
-     `…/<storageDirectory>/blender-exports/latest.json` and remembers the routing.
+   - **Export timing for Blender animation…** opens the three-tab router
+     dialog. *All* tracks in the window are scanned (one gesture captures the
+     multitrack).
+     - **Tracks & sources** — your inventory. Each track is a card; expand it
+       with the ▸ caret into per-pitch lanes (kick, snare, hats each become
+       their own source). Lanes on a Drum Rack are named from its pads, else
+       the note name. ✕ removes a source from the export.
+     - **Patch targets** — the patchbay. Drag a cable from a source jack to a
+       target (or back), or click a source then a target. A target's **✎**
+       opens a popover to shape that route; double-click a cable to remove it.
+     - **Rig presets** — pick the rig (set of named animation targets) and
+       review its slots/bindings.
+
+     Then **Export** — writes `…/<storageDirectory>/blender-exports/latest.json`
+     and remembers the routing.
    - **Re-export to Blender (last settings)** re-bakes `latest.json` from the
      current selection with the saved routing — **no dialog**, one click.
 2. **In Blender** — install `blender/ableton_blender_sync.py` (Preferences ▸
