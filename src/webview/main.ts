@@ -89,13 +89,15 @@ for (const r of ctx.routes) {
 
 // ---- mutable state ---------------------------------------------------------
 const state = {
-  tab: "map" as "map" | "presets",
+  tab: "tracks" as "tracks" | "patch" | "presets",
   rig: ctx.rig,
   targets: ctx.targets.slice(),
   routes: ctx.routes.map(normalize),
   sel: -1, // index into routes; -1 = none selected
   armed: null as string | null, // source id armed for a connect gesture
   expanded: initiallyExpanded, // track ids shown with their per-pitch lanes
+  excluded: new Set<string>(), // source ids removed from the export (✕)
+  popover: false, // patch tab: is the shaping popover open for state.sel?
   warnings: ctx.warnings.slice(),
 };
 
@@ -237,16 +239,17 @@ const srcLabel = (id: string) => srcById(id)?.label ?? id;
 function patchSources(): Src[] {
   const out: Src[] = [];
   for (const t of ctx.sources) {
-    if (t.kind !== "track") continue;
+    if (t.kind !== "track" || state.excluded.has(t.id)) continue;
     out.push(t);
     if (!t.pitches?.length) continue;
     const open = state.expanded.has(t.id);
     for (const p of t.pitches) {
       const sid = `split:${t.trackName ?? t.label}:${p.pitch}`;
+      if (state.excluded.has(sid)) continue;
       if (open || state.routes.some((r) => r.source === sid)) out.push(splitSrcFor(t, p));
     }
   }
-  for (const s of ctx.sources) if (s.kind === "synth") out.push(s);
+  for (const s of ctx.sources) if (s.kind === "synth" && !state.excluded.has(s.id)) out.push(s);
   return out;
 }
 
@@ -262,7 +265,7 @@ function render(): void {
   const root = document.getElementById("root")!;
   root.replaceChildren();
   root.append(getHeader(), tabs());
-  root.append(state.tab === "map" ? mapBody() : presetsBody());
+  root.append(state.tab === "tracks" ? tracksBody() : state.tab === "patch" ? patchBody() : presetsBody());
   root.append(el("div", { className: "footrule" }), footer());
 
   if (!shadersRendered) {
@@ -299,138 +302,127 @@ function header(): HTMLElement {
 }
 
 function tabs(): HTMLElement {
-  const mk = (id: "map" | "presets", label: string) => {
+  const mk = (id: typeof state.tab, label: string) => {
     const t = el("div", { className: "tab" + (state.tab === id ? " on" : ""), textContent: label });
     t.addEventListener("click", () => {
       state.tab = id;
+      state.popover = false;
       render();
     });
     return t;
   };
-  return el("div", { className: "tabs" }, [mk("map", "Map tracks"), mk("presets", "Rig presets")]);
+  return el("div", { className: "tabs" }, [
+    mk("tracks", "Tracks & sources"),
+    mk("patch", "Patch targets"),
+    mk("presets", "Rig presets"),
+  ]);
 }
 
-// ---- map: body -------------------------------------------------------------
-function mapBody(): HTMLElement {
-  return el("div", { className: "body" }, [leftCol(), rightCol()]);
+// ---- tracks & sources tab --------------------------------------------------
+// Per-track containers: the track row, then (when expanded/wired) a divider and
+// its pitch lanes. Synth sources get their own container. patchSources() is the
+// ordered, excluded-filtered flat list we group here.
+function tracksBody(): HTMLElement {
+  const list = el("div", { className: "srclist tracks" });
+  let cont: HTMLElement | null = null;
+  let laneCount = 0;
+  for (const s of patchSources()) {
+    if (s.kind === "split" && cont) {
+      if (laneCount === 0) cont.append(el("div", { className: "tdivider" }));
+      laneCount++;
+      cont.append(sourceRow(s));
+    } else {
+      cont = el("div", { className: "tcont" });
+      laneCount = 0;
+      cont.append(sourceRow(s));
+      list.append(cont);
+    }
+  }
+  const tip = el("div", { className: "tip" }, [
+    el("div", { textContent: "expand a track (▸) to split it by pitch" }),
+    el("div", { textContent: "Tip — split a multi-pitch track to drive each drum/note independently; ✕ removes a source from the export." }),
+  ]);
+  return el("div", { className: "body single" }, [list, tip]);
 }
 
+// One source/lane row: caret · color dot · name · note meter · count · remove.
+function sourceRow(s: Src): HTMLElement {
+  const armed = state.armed === s.id;
+  const inSel = state.sel >= 0 && state.routes[state.sel]!.source === s.id;
+  const row = el("div", {
+    className:
+      "srcrow" +
+      (s.kind === "synth" ? " synth" : "") +
+      (s.kind === "split" ? " split" : "") +
+      (armed || inSel ? " sel" : " dim"),
+  });
+  // selected/armed row is tinted and bordered in the track's own color
+  if (armed || inSel) {
+    const c = colorHex(s.color) ?? "#4fb89a";
+    row.style.borderColor = c;
+    row.style.background = c + "1f";
+  }
+
+  if (s.kind === "track" && s.pitches?.length) {
+    const open = state.expanded.has(s.id);
+    const caret = el("span", { className: "caret", textContent: open ? "▾" : "▸", title: "Split into pitch lanes" });
+    caret.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleExpand(s.id);
+    });
+    row.append(caret);
+  } else {
+    row.append(el("span", { className: "caret ghost" }));
+  }
+
+  const dot = el("span", { className: "dot" });
+  const hex = colorHex(s.color);
+  if (hex) dot.style.cssText = `background:${hex}`;
+  else if (s.kind === "synth") dot.style.cssText = "background:#3a4a44";
+
+  const rm = el("span", { className: "rm", textContent: "✕", title: "Remove from export" });
+  rm.addEventListener("click", (e) => {
+    e.stopPropagation();
+    removeSource(s.id);
+  });
+
+  row.append(
+    dot,
+    el("span", { className: "nm", textContent: s.shortLabel ?? s.label }),
+    onsetMeter(s),
+    el("span", { className: "ct", textContent: s.kind === "synth" ? "synth" : `${s.noteCount}` }),
+    rm,
+  );
+  row.addEventListener("click", () => armSource(s.id));
+  return row;
+}
+
+// Note meter: a faint white rail with color-coded note ticks (track color).
 function onsetMeter(s: Src): SVGElement {
-  const w = 90, h = 14;
-  const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h });
+  const w = 120, h = 18;
+  const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}` });
   svg.classList.add("meter");
-  svg.appendChild(svgEl("rect", { x: 0, y: 6, width: w, height: 2, rx: 1, fill: "#1d242a" }));
+  svg.appendChild(svgEl("line", { x1: 3, y1: h / 2, x2: w - 3, y2: h / 2, stroke: "#ffffff", "stroke-opacity": 0.2, "stroke-width": 1 }));
   const span = ctx.windowBeats || 1;
   const onsets = s.onsets ?? [];
   const start = onsets.length ? onsets[0]! : 0;
+  const col = colorHex(s.color) ?? (s.kind === "synth" ? "#4fb89a" : "#46707f");
   for (const b of onsets) {
-    const x = Math.max(0, Math.min(1, (b - start) / span)) * (w - 2) + 1;
-    svg.appendChild(svgEl("rect", { x: x - 0.5, y: 2, width: 1.4, height: 10, rx: 0.6, fill: "#46707f" }));
-  }
-  if (s.kind === "synth") {
-    svg.appendChild(svgEl("rect", { x: 0, y: 6, width: w, height: 2, rx: 1, fill: "#3a4a44" }));
+    const x = Math.max(0, Math.min(1, (b - start) / span)) * (w - 6) + 3;
+    svg.appendChild(svgEl("rect", { x: x - 0.7, y: 3, width: 1.6, height: h - 6, rx: 0.7, fill: col, "fill-opacity": s.kind === "synth" ? 0.6 : 1 }));
   }
   return svg;
 }
 
-function leftCol(): HTMLElement {
-  const list = el("div", { className: "srclist" });
-  for (const s of patchSources()) {
-    const armed = state.armed === s.id;
-    const inSel = state.sel >= 0 && state.routes[state.sel]!.source === s.id;
-    const row = el("div", {
-      className:
-        "srcrow" +
-        (s.kind === "synth" ? " synth" : "") +
-        (s.kind === "split" ? " split" : "") +
-        (armed || inSel ? " sel" : " dim"),
-    });
+// The per-route shaping controls (mode/shape/range/chords/velocity), shared by
+// the floating popover. Excludes the target selector — retarget by dragging the
+// cable (either direction) or via the patchbay's target edit icon.
+function shapingFields(r: Route, tgt: Target | undefined): HTMLElement[] {
+  const out: HTMLElement[] = [];
 
-    // Expand caret on splittable tracks; a ghost spacer keeps other rows aligned.
-    if (s.kind === "track" && s.pitches?.length) {
-      const open = state.expanded.has(s.id);
-      const caret = el("span", { className: "caret", textContent: open ? "▾" : "▸", title: "Split into pitch lanes" });
-      caret.addEventListener("click", (e) => {
-        e.stopPropagation();
-        toggleExpand(s.id);
-      });
-      row.append(caret);
-    } else {
-      row.append(el("span", { className: "caret ghost" }));
-    }
-
-    const dot = el("span", { className: "dot" });
-    const hex = colorHex(s.color);
-    if (hex) dot.style.cssText = `background:${hex}`;
-    else if (s.kind === "synth") dot.style.cssText = "background:#3a4a44";
-    row.append(
-      dot,
-      el("span", { className: "nm", textContent: s.shortLabel ?? s.label }),
-      onsetMeter(s),
-      el("span", { className: "ct", textContent: s.kind === "synth" ? "synth" : `${s.noteCount}` }),
-    );
-    row.addEventListener("click", () => armSource(s.id));
-    list.append(row);
-  }
-
-  const col = el("div", { className: "left" }, [
-    el("div", { className: "lbl", textContent: "Tracks & sources" }),
-    list,
-    el("div", { className: "divider" }),
-  ]);
-  col.append(shapingPanel());
-  return col;
-}
-
-function shapingPanel(): HTMLElement {
-  if (state.sel < 0 || !state.routes[state.sel]) {
-    return el("div", { className: "shaping" }, [
-      el("div", { className: "lbl", textContent: "Selected route" }),
-      el("div", {
-        className: "nores",
-        textContent: state.armed
-          ? `${srcLabel(state.armed)} armed — click a target on the right to connect.`
-          : "Click a source, then a target, to create a route. Click a cable to edit it.",
-      }),
-    ]);
-  }
-  const r = state.routes[state.sel]!;
-  const tgt = tgtByName(r.target);
-  const wrap = el("div", { className: "shaping" });
-
-  // header line: "Selected route" + an inline remove (✕), then Kick → Glow (slot)
-  const rmx = el("button", { className: "rmx", textContent: "✕ Remove", title: "Remove route" });
-  rmx.addEventListener("click", () => {
-    state.routes.splice(state.sel, 1);
-    state.sel = -1;
-    render();
-  });
-  wrap.append(
-    el("div", { className: "shaphead" }, [el("div", { className: "lbl", textContent: "Selected route" }), rmx]),
-    el("div", { className: "selroute" }, [
-      el("span", { textContent: srcLabel(r.source) }),
-      el("span", { className: "arrow", textContent: "  →  " }),
-      el("span", { textContent: r.target }),
-      el("span", { className: "slot", textContent: tgt ? `MusicCtrl["${tgt.slot}"]` : "" }),
-    ]),
-  );
-
-  // Target select
-  const tsel = el("select");
-  for (const t of state.targets) tsel.append(el("option", { value: t.name, textContent: t.name, selected: t.name === r.target }));
-  tsel.addEventListener("change", () => {
-    r.target = tsel.value;
-    render();
-  });
-  wrap.append(field("Target", tsel));
-
-  // Mode segmented
   const seg = el("div", { className: "seg" });
   (["pulse", "gate", "follow"] as Mode[]).forEach((m) => {
-    const b = el("button", {
-      className: r.mode === m ? "on" : "",
-      textContent: m[0]!.toUpperCase() + m.slice(1),
-    });
+    const b = el("button", { className: r.mode === m ? "on" : "", textContent: m[0]!.toUpperCase() + m.slice(1) });
     b.addEventListener("click", () => {
       r.mode = m;
       if (m === "follow" && !r.follow) r.follow = "pitch";
@@ -438,7 +430,7 @@ function shapingPanel(): HTMLElement {
     });
     seg.append(b);
   });
-  wrap.append(field("Mode", seg));
+  out.push(field("Mode", seg));
 
   if (r.mode === "follow") {
     const fsel = el("select");
@@ -449,9 +441,8 @@ function shapingPanel(): HTMLElement {
       r.follow = fsel.value as FollowProp;
       render();
     });
-    wrap.append(field("Follow", fsel));
+    out.push(field("Follow", fsel));
   } else {
-    // Shape: attack (frames) + decay preset
     const atk = el("input", { type: "number", className: "num", value: String(r.attack), min: "0", step: "1" });
     atk.addEventListener("change", () => {
       r.attack = Math.max(0, Math.round(Number(atk.value) || 0));
@@ -468,8 +459,7 @@ function shapingPanel(): HTMLElement {
       if (dsel.value !== "custom") r.decay = Number(dsel.value);
       render();
     });
-    const shape = el("div", { className: "twocol" }, [field(r.mode === "gate" ? "Attack" : "Attack", atk), field(r.mode === "gate" ? "Release" : "Decay", dsel)]);
-    wrap.append(shape);
+    out.push(el("div", { className: "twocol" }, [field("Attack", atk), field(r.mode === "gate" ? "Release" : "Decay", dsel)]));
   }
 
   // Output range (a property of the target, shared by its incoming routes)
@@ -486,9 +476,8 @@ function shapingPanel(): HTMLElement {
   };
   lo.addEventListener("change", applyRange);
   hi.addEventListener("change", applyRange);
-  wrap.append(field("Output range", rangerow));
+  out.push(field("Output range", rangerow));
 
-  // Polyphony + velocity share a row to keep the panel compact.
   if (r.mode !== "follow") {
     const psel = el("select");
     (["max", "sum", "count"] as Polyphony[]).forEach((p) =>
@@ -502,10 +491,95 @@ function shapingPanel(): HTMLElement {
       r.velocitySensitive = !r.velocitySensitive;
       sw.className = "sw" + (r.velocitySensitive ? " on" : "");
     });
-    wrap.append(el("div", { className: "twocol" }, [field("Chords", psel), field("Velocity → peak", sw)]));
+    out.push(el("div", { className: "twocol" }, [field("Chords", psel), field("Velocity → peak", sw)]));
   }
 
-  return wrap;
+  return out;
+}
+
+// Floating shaping popover for the selected route — opened from a target's edit
+// icon (not on cable click), anchored to that icon by an arrow tip.
+function popover(): HTMLElement {
+  const r = state.routes[state.sel]!;
+  const tgt = tgtByName(r.target);
+  const tip = el("div", { className: "poptip" });
+  const rmx = el("button", { className: "popx", textContent: "✕", title: "Close" });
+  rmx.addEventListener("click", closePopover);
+  const head = el("div", { className: "pophead" }, [
+    el("div", { className: "poproute" }, [
+      el("span", { textContent: srcLabel(r.source) }),
+      el("span", { className: "arrow", textContent: "  →  " }),
+      el("span", { textContent: r.target }),
+    ]),
+    rmx,
+  ]);
+  return el("div", { className: "popover" }, [tip, head, ...shapingFields(r, tgt)]);
+}
+
+// Position the popover below the active target's edit icon, arrow tip aligned.
+function positionPopover(pop: HTMLElement): void {
+  requestAnimationFrame(() => {
+    const r = state.routes[state.sel];
+    const wrap = pop.parentElement as HTMLElement | null;
+    if (!r || !wrap) return;
+    const icon = wrap.querySelector(`[data-tgtedit="${r.target}"]`) as Element | null;
+    if (!icon) return;
+    const ir = icon.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    const pw = pop.offsetWidth, ph = pop.offsetHeight;
+    const iconCx = ir.left - wr.left + ir.width / 2;
+    const left = Math.max(6, Math.min(iconCx - pw / 2, wr.width - pw - 6));
+    let top = ir.bottom - wr.top + 10;
+    // flip above the icon if it would overflow the bottom
+    if (top + ph > wr.height && ir.top - wr.top - ph - 10 > 0) top = ir.top - wr.top - ph - 10;
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    const tip = pop.querySelector(".poptip") as HTMLElement | null;
+    if (tip) tip.style.left = `${Math.max(12, Math.min(iconCx - left, pw - 12))}px`;
+    armPopoverDismiss(pop);
+  });
+}
+
+let popDismiss: ((e: Event) => void) | null = null;
+let popEsc: ((e: KeyboardEvent) => void) | null = null;
+function armPopoverDismiss(pop: HTMLElement): void {
+  teardownPopoverDismiss();
+  popDismiss = (e: Event) => {
+    const t = e.target as Node;
+    if (pop.contains(t)) return;
+    if (t instanceof Element && t.closest("[data-tgtedit]")) return; // let edit icons reassign
+    closePopover();
+  };
+  // defer so the click that opened the popover doesn't immediately dismiss it
+  setTimeout(() => {
+    if (popDismiss) document.addEventListener("pointerdown", popDismiss, true);
+  }, 0);
+  popEsc = (e: KeyboardEvent) => {
+    if (e.key === "Escape") closePopover();
+  };
+  document.addEventListener("keydown", popEsc);
+}
+function teardownPopoverDismiss(): void {
+  if (popDismiss) document.removeEventListener("pointerdown", popDismiss, true);
+  if (popEsc) document.removeEventListener("keydown", popEsc);
+  popDismiss = null;
+  popEsc = null;
+}
+function openPopoverForTarget(name: string): void {
+  const idx =
+    state.sel >= 0 && state.routes[state.sel]?.target === name
+      ? state.sel
+      : state.routes.findIndex((rr) => rr.target === name);
+  if (idx < 0) return;
+  state.sel = idx;
+  state.armed = null;
+  state.popover = true;
+  render();
+}
+function closePopover(): void {
+  teardownPopoverDismiss();
+  state.popover = false;
+  render();
 }
 
 function polyLabel(p: Polyphony): string {
@@ -516,18 +590,20 @@ function field(label: string, control: Node): HTMLElement {
   return el("div", { className: "field" }, [el("div", { className: "lbl", textContent: label }), control]);
 }
 
-// ---- right: patchbay + preview --------------------------------------------
-function rightCol(): HTMLElement {
+// ---- patch targets tab: full-width patchbay + shaping + preview ------------
+function rigSelect(): HTMLElement {
   const rigSel = el("select");
   rigSel.style.cssText = "font-size:11px;padding:4px 22px 4px 8px";
   for (const rg of ctx.rigs) rigSel.append(el("option", { value: rg.id, textContent: rg.name, selected: rg.id === state.rig }));
   rigSel.addEventListener("change", () => changeRig(rigSel.value));
+  return rigSel;
+}
 
-  const patchHead = el("div", { className: "prevhead" }, [
+function patchBody(): HTMLElement {
+  const head = el("div", { className: "prevhead" }, [
     el("div", { className: "lbl", textContent: "Routing · tracks → animation targets" }),
-    rigSel,
+    rigSelect(),
   ]);
-
   const routing = el("div", { className: "panel routing" }, [patchbay()]);
 
   const previewHead = el("div", { className: "prevhead" }, [
@@ -540,23 +616,28 @@ function rightCol(): HTMLElement {
   ]);
   const preview = el("div", { className: "panel preview" }, [previewSvg()]);
 
-  return el("div", { className: "right" }, [patchHead, routing, previewHead, preview]);
+  const wrap = el("div", { className: "body single patchwrap" }, [head, routing, previewHead, preview]);
+  if (state.popover && state.sel >= 0 && state.routes[state.sel]) {
+    const pop = popover();
+    wrap.append(pop);
+    positionPopover(pop);
+  }
+  return wrap;
 }
 
 function patchbay(): SVGElement {
-  const W = 560, padTop = 22, rowH = 30;
+  // W matches the panel's rendered width (fixed-width dialog) so preserveAspectRatio
+  // "none" maps ~1:1 — no horizontal stretch. Natural pixel height (rowH per row)
+  // lets the .routing panel scroll instead of squishing rows.
+  const W = 794, padTop = 22, rowH = 30;
   const sources = patchSources();
   const targets = state.targets;
-  // Render at NATURAL pixel height (rowH per row) and let the panel scroll, so
-  // many pitch lanes never get vertically squished. Inline height overrides the
-  // ".panel svg { height:100% }" rule; preserveAspectRatio="none" only stretches
-  // horizontally (vertical is 1:1 because the pixel height matches the viewBox).
   const H = padTop + 16 + Math.max(sources.length, targets.length) * rowH + 14;
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" }) as SVGSVGElement;
   svg.style.width = "100%";
   svg.style.height = `${H}px`;
 
-  const srcX = 150, tgtX = W - 150;
+  const srcX = 210, tgtX = W - 150;
   const srcY = (i: number) => padTop + 16 + i * rowH;
   const tgtY = (i: number) => padTop + 16 + i * rowH;
 
@@ -572,7 +653,7 @@ function patchbay(): SVGElement {
     const si = sources.findIndex((s) => s.id === r.source);
     const ti = targets.findIndex((t) => t.name === r.target);
     if (si < 0 || ti < 0) return;
-    const x1 = srcX + 6, y1 = srcY(si), x2 = tgtX - 6, y2 = tgtY(ti);
+    const x1 = srcX + 9, y1 = srcY(si), x2 = tgtX - 9, y2 = tgtY(ti);
     const mx = (x1 + x2) / 2;
     const cc = colorHex(sources[si]!.color) ?? "#46707f";
     const path = svgEl("path", {
@@ -583,48 +664,85 @@ function patchbay(): SVGElement {
     });
     path.setAttribute("class", "cable" + (idx === state.sel ? " sel" : ""));
     (path as SVGElement).style.cssText = `cursor:pointer;color:${cc}`;
+    const tt = svgEl("title", {});
+    tt.textContent = `${srcLabel(r.source)} → ${r.target} — click the target ✎ to edit · double-click to remove`;
+    path.appendChild(tt);
     path.addEventListener("click", () => {
-      state.sel = idx;
+      state.sel = idx; // cable click selects only — the popover opens from the edit icon
       state.armed = null;
+      state.popover = false;
+      render();
+    });
+    path.addEventListener("dblclick", () => {
+      state.routes.splice(idx, 1);
+      if (state.sel === idx) {
+        state.sel = -1;
+        state.popover = false;
+      } else if (state.sel > idx) state.sel--;
       render();
     });
     svg.appendChild(path);
   });
 
-  // source jacks — drag from one to a target jack to wire (or click to arm).
+  // source jacks — ring heads in the track color; drag to a target to wire.
   sources.forEach((s, i) => {
     const y = srcY(i);
     const armed = state.armed === s.id;
+    const c = colorHex(s.color) ?? (s.kind === "synth" ? "#4fb89a" : "#46707f");
     const g = svgEl("g", {});
     g.setAttribute("data-src", s.id);
     (g as SVGElement).style.cursor = "grab";
-    // jack fill tints to the track color so jack ↔ cable read as one channel
-    const jackFill = armed ? "#f0a868" : (colorHex(s.color) ?? "#46707f");
-    g.appendChild(svgEl("circle", { cx: srcX, cy: y, r: armed ? 6 : 4.5, fill: jackFill, stroke: "#0f1316", "stroke-width": 1.5 }));
-    const t = text(srcX - 12, y + 3.5, s.label, armed ? "#f0a868" : "#cdd6dc", 11, "end");
+    const circle = svgEl("circle", { cx: srcX, cy: y, r: armed ? 8 : 7, fill: armed ? c : "#0c1116", stroke: c, "stroke-width": armed ? 3 : 2.6 });
+    circle.setAttribute("class", "jack srcjack");
+    g.appendChild(circle);
+    const t = text(srcX - 16, y + 3.5, s.shortLabel ?? s.label, armed ? "#f0a868" : "#cdd6dc", 11, "end");
     t.setAttribute("font-weight", "500"); // legible Inter (text() default), not mono
     g.appendChild(t);
-    g.addEventListener("pointerdown", (ev) => beginDrag(svg, s.id, srcX + 6, y, ev as PointerEvent));
+    g.addEventListener("pointerdown", (ev) => beginDrag(svg, s.id, srcX + 9, y, ev as PointerEvent));
     svg.appendChild(g);
   });
 
-  // target jacks — drag back to a source jack to wire (reverse direction), drop
-  // on a target drop-zone, or click to connect the armed source.
+  // target jacks — orange ring heads; drag back to a source to wire, or drop a
+  // dragged cable here (the ring lights up on hover/drop).
   targets.forEach((t, i) => {
     const y = tgtY(i);
     const g = svgEl("g", {});
     g.setAttribute("data-target", t.name);
     (g as SVGElement).style.cursor = "grab";
-    g.appendChild(svgEl("circle", { cx: tgtX, cy: y, r: 4.5, fill: "#caa06a", stroke: "#0f1316", "stroke-width": 1.5 }));
-    const lbl = text(tgtX + 12, y + 3.5, t.name, "#e7cba0", 12, "start");
+    const circle = svgEl("circle", { cx: tgtX, cy: y, r: 7, fill: "#0c1116", stroke: "#f0a868", "stroke-width": 2.6 });
+    circle.setAttribute("class", "jack tgtjack");
+    g.appendChild(circle);
+    const lbl = text(tgtX + 16, y + 3.5, t.name, "#e7cba0", 12, "start");
     g.appendChild(lbl);
-    const sub = text(tgtX + 12, y + 16, `→ ${t.binding ?? "driver"} · ${t.combine}`, "#6b757c", 9.5, "start");
+    const sub = text(tgtX + 16, y + 16, `→ ${t.binding ?? "driver"} · ${t.combine}`, "#6b757c", 9.5, "start");
     g.appendChild(sub);
-    g.addEventListener("pointerdown", (ev) => beginDragTarget(svg, t.name, tgtX - 6, y, ev as PointerEvent));
+    g.addEventListener("pointerdown", (ev) => beginDragTarget(svg, t.name, tgtX - 9, y, ev as PointerEvent));
+    // edit icon — opens the shaping popover for this target's route
+    if (state.routes.some((rr) => rr.target === t.name)) {
+      const ed = text(tgtX + 110, y + 4, "✎", "#b88a52", 14, "start");
+      ed.setAttribute("data-tgtedit", t.name);
+      (ed as SVGElement).style.cursor = "pointer";
+      ed.addEventListener("pointerdown", (e) => e.stopPropagation());
+      ed.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openPopoverForTarget(t.name);
+      });
+      g.appendChild(ed);
+    }
     svg.appendChild(g);
   });
 
   return svg;
+}
+
+// Highlight the jack under the pointer during a drag (the "drop here" cue).
+let dropHL: Element | null = null;
+function setDropTarget(group: Element | null): void {
+  const c = group?.querySelector(".jack") ?? null;
+  if (dropHL === c) return;
+  dropHL?.classList.remove("drop");
+  c?.classList.add("drop");
+  dropHL = c;
 }
 
 // Map a client (screen) point into the patchbay SVG's user coordinate space.
@@ -660,11 +778,13 @@ function beginDrag(svg: SVGSVGElement, sourceId: string, x0: number, y0: number,
     if (Math.abs(p.x - x0) > 3 || Math.abs(p.y - y0) > 3) moved = true;
     const mx = (x0 + p.x) / 2;
     temp.setAttribute("d", `M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${p.y}, ${p.x} ${p.y}`);
+    setDropTarget(document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-target]") ?? null);
   };
   const up = (e: PointerEvent) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     temp.remove();
+    setDropTarget(null);
     const elt = document.elementFromPoint(e.clientX, e.clientY) as Element | null;
     const target = elt?.closest("[data-target]")?.getAttribute("data-target");
     const onSelf = elt?.closest("[data-src]")?.getAttribute("data-src") === sourceId;
@@ -701,11 +821,13 @@ function beginDragTarget(svg: SVGSVGElement, targetName: string, x0: number, y0:
     if (Math.abs(p.x - x0) > 3 || Math.abs(p.y - y0) > 3) moved = true;
     const mx = (x0 + p.x) / 2;
     temp.setAttribute("d", `M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${p.y}, ${p.x} ${p.y}`);
+    setDropTarget(document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-src]") ?? null);
   };
   const up = (e: PointerEvent) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     temp.remove();
+    setDropTarget(null);
     const elt = document.elementFromPoint(e.clientX, e.clientY) as Element | null;
     const source = elt?.closest("[data-src]")?.getAttribute("data-src");
     if (source) makeRoute(source, targetName); // dropped on a source → wire it
@@ -820,6 +942,22 @@ function footer(): HTMLElement {
 function toggleExpand(id: string): void {
   if (state.expanded.has(id)) state.expanded.delete(id);
   else state.expanded.add(id);
+  render();
+}
+
+// Remove a source from the export (✕): hide it and drop its routes (including
+// the lane routes of a removed track).
+function removeSource(id: string): void {
+  state.excluded.add(id);
+  state.routes = state.routes.filter((r) => {
+    if (r.source === id) return false;
+    if (r.source.startsWith("split:")) {
+      const tid = trackIdForSplit(r.source);
+      if (tid && state.excluded.has(tid)) return false;
+    }
+    return true;
+  });
+  if (state.sel >= state.routes.length) state.sel = -1;
   render();
 }
 

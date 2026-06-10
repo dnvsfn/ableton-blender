@@ -24,8 +24,9 @@
         background: var(--bg); color: var(--text);
         -webkit-font-smoothing: antialiased;
         padding: 18px 22px;
+        overflow: hidden; /* dialog is fixed-height; scrolling happens inside panels */
       }
-      #root { display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
+      #root { display: flex; flex-direction: column; gap: 10px; height: 100%; }
 
       /* ---- header --------------------------------------------------------- */
       .header { position: relative; display: flex; align-items: center;
@@ -55,6 +56,31 @@
       .body { display: flex; gap: 20px; flex: 1; min-height: 0; }
       .left { width: 340px; flex: none; display: flex; flex-direction: column; gap: 10px; }
       .right { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+      /* 3-tab single-column bodies (v6.1) — fill the dialog, scroll inside */
+      .body.single { flex-direction: column; gap: 12px; }
+      .srclist.tracks { flex: 1; min-height: 0; max-height: none; gap: 7px; }
+      /* patch tab: the patchbay fills remaining height and scrolls; preview pinned */
+      .body.single .routing { flex: 1; min-height: 120px; overflow: auto; }
+      .body.single .preview { flex: none; }
+      .tcont { background: #10161b; border: 1px solid #1e2730; border-radius: 7px; padding: 3px 4px; }
+      .tdivider { height: 1px; background: #1e2730; margin: 2px 6px; }
+      .tip { display: flex; flex-direction: column; gap: 4px; color: #8a949b; font-size: 11px;
+             background: #11171c; border: 1px solid #232c33; border-radius: 6px; padding: 9px 11px; }
+      /* patch tab: floating shaping popover anchored to a target's edit icon */
+      .patchwrap { position: relative; }
+      .popover { position: absolute; z-index: 50; width: 330px; background: #161b20;
+        border: 1px solid #2f3a42; border-radius: 8px; padding: 12px 14px;
+        display: flex; flex-direction: column; gap: 9px; box-shadow: 0 10px 26px #000000bb; }
+      .popover .poptip { position: absolute; top: -7px; width: 12px; height: 12px;
+        background: #161b20; border-left: 1px solid #2f3a42; border-top: 1px solid #2f3a42;
+        transform: rotate(45deg); border-radius: 3px 0 0 0; }
+      .pophead { display: flex; align-items: center; justify-content: space-between; }
+      .poproute { font-family: var(--mono); font-size: 13px; color: var(--text); }
+      .poproute .arrow { color: var(--accent-soft); }
+      .popx { font: inherit; font-size: 12px; color: var(--dim); background: transparent;
+        border: 0; cursor: pointer; padding: 2px 4px; }
+      .popx:hover { color: var(--text2); }
       .lbl { font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
              color: var(--dim2); text-transform: uppercase; }
       .divider { height: 1px; background: var(--border2); }
@@ -71,7 +97,10 @@
                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .srcrow.dim .nm { font-weight: 400; color: var(--text2); }
       .srcrow .ct { font-family: var(--mono); font-size: 10px; color: var(--dim2); }
-      .srcrow .meter { width: 90px; height: 14px; flex: none; }
+      .srcrow .meter { width: 120px; height: 18px; flex: none; }
+      .srcrow .rm { color: #56606a; cursor: pointer; font-size: 11px; padding: 0 2px; flex: none; }
+      .srcrow .rm:hover { color: #e07a7a; }
+      .srcrow.synth .rm { visibility: hidden; }
       .srcrow.synth .nm { font-style: italic; color: var(--text3); }
       /* expand caret + nested pitch (split) lanes */
       .srcrow .caret { width: 24px; height: 24px; flex: none; display: flex;
@@ -125,7 +154,7 @@
             position: relative; cursor: pointer; flex: none; transition: background .12s; }
       .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
                    border-radius: 50%; background: #cfd6db; transition: left .12s; }
-      .sw.on { background: var(--accent); }
+      .sw.on { background: var(--green2); }
       .sw.on::after { left: 18px; background: #fff; }
 
       /* ---- panels: routing + preview ------------------------------------- */
@@ -141,11 +170,16 @@
       /* patch cables: colored per source track (stroke set inline), with animated
          hover + selected emphasis. `color` is set inline to the same hex so the
          selected glow (drop-shadow currentColor) matches the cable. */
-      .routing svg .cable { fill: none; opacity: 0.72; stroke-width: 1.5;
+      .routing svg .cable { fill: none; opacity: 0.85; stroke-width: 2.6;
         transition: stroke-width .14s ease, opacity .14s ease, filter .14s ease; }
-      .routing svg .cable:hover { opacity: 1; stroke-width: 2.2; filter: brightness(1.3); }
-      .routing svg .cable.sel { opacity: 1; stroke-width: 2.6;
-        filter: drop-shadow(0 0 4px currentColor) brightness(1.08); }
+      .routing svg .cable:hover { opacity: 1; stroke-width: 3.4; filter: brightness(1.25); }
+      .routing svg .cable.sel { opacity: 1; stroke-width: 4;
+        filter: drop-shadow(0 0 5px currentColor) brightness(1.08); }
+      /* ring jack heads — grow + glow on hover/drop to cue a valid drop */
+      .routing svg .jack { transition: stroke-width .12s ease, r .12s ease, filter .12s ease; }
+      .routing svg .jack.drop { r: 9.5; stroke-width: 3.6; filter: drop-shadow(0 0 6px #f0a868); }
+      .routing svg [data-target]:hover .tgtjack { r: 9; stroke: #ffd9a0;
+        stroke-width: 3.4; filter: drop-shadow(0 0 6px #f0a868); }
       .prevhead { display: flex; align-items: center; justify-content: space-between; }
       .legendwrap { display: flex; gap: 12px; font-family: var(--mono);
                     font-size: 10px; color: var(--dim2); }
