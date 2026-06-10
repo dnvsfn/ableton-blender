@@ -67,6 +67,22 @@
       .tdivider { height: 1px; background: #1e2730; margin: 2px 6px; }
       .tip { display: flex; flex-direction: column; gap: 4px; color: #8a949b; font-size: 11px;
              background: #11171c; border: 1px solid #232c33; border-radius: 6px; padding: 9px 11px; }
+      /* rig presets tab */
+      .riggrid { display: flex; gap: 10px; flex-wrap: wrap; }
+      .rigcard { flex: 1 1 160px; display: flex; flex-direction: column; gap: 3px; cursor: pointer;
+                 background: #10161b; border: 1px solid #1e2730; border-radius: 8px; padding: 10px 12px; }
+      .rigcard:hover { background: #151c22; }
+      .rigcard.on { border-color: var(--accent); background: #1f1607; }
+      .rigcard .rignm { font-weight: 600; color: var(--text); }
+      .rigcard.on .rignm { color: var(--accent-soft); }
+      .rigcard .rigct { font-family: var(--mono); font-size: 10px; color: var(--dim2); }
+      .tgtdef { padding: 7px 10px; display: flex; flex-direction: column; gap: 3px; }
+      .tgtdefhead { display: flex; align-items: center; gap: 9px; }
+      .tgtdefhead .dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+      .tgtdefhead .nm { flex: 1; font-weight: 600; color: var(--text);
+                        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tgtdefhead .tslot { font-family: var(--mono); font-size: 10px; color: var(--dim2); }
+      .tgtdefsub { font-family: var(--mono); font-size: 10px; color: var(--dim2); padding-left: 18px; }
       /* patch tab: floating shaping popover anchored to a target's edit icon */
       .patchwrap { position: relative; }
       .popover { position: absolute; z-index: 50; width: 330px; background: #161b20;

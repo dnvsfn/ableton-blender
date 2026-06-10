@@ -896,31 +896,41 @@ function previewSvg(): SVGElement {
   return svg;
 }
 
-// ---- presets tab -----------------------------------------------------------
+// ---- rig presets tab -------------------------------------------------------
 function presetsBody(): HTMLElement {
-  const list = el("div", { className: "srclist" });
+  const body = el("div", { className: "body single" });
+  body.append(el("div", { className: "lbl", textContent: "Rig preset" }));
+
+  const grid = el("div", { className: "riggrid" });
   for (const rg of ctx.rigs) {
     const on = rg.id === state.rig;
-    const row = el("div", { className: "srcrow" + (on ? " sel" : " dim") }, [
-      el("span", { className: "nm", textContent: rg.name }),
-      el("span", { className: "ct", textContent: `${rg.targets.length} targets` }),
+    const card = el("div", { className: "rigcard" + (on ? " on" : "") }, [
+      el("div", { className: "rignm", textContent: rg.name }),
+      el("div", { className: "rigct", textContent: `${rg.targets.length} targets` }),
     ]);
-    row.addEventListener("click", () => changeRig(rg.id));
-    list.append(row);
+    card.addEventListener("click", () => changeRig(rg.id));
+    grid.append(card);
   }
-  const left = el("div", { className: "left" }, [el("div", { className: "lbl", textContent: "Rig presets" }), list]);
+  body.append(grid);
 
-  const tlist = el("div", { className: "srclist" });
+  body.append(el("div", { className: "lbl", textContent: "Targets in this rig" }));
+  const tlist = el("div", { className: "srclist tracks" });
   for (const t of state.targets) {
-    tlist.append(
-      el("div", { className: "srcrow dim" }, [
-        el("span", { className: "nm", textContent: t.name }),
-        el("span", { className: "ct", textContent: `MusicCtrl["${t.slot}"] · ${t.binding ?? "driver"} · ${t.combine} · [${t.outputRange[0]}, ${t.outputRange[1]}]` }),
-      ]),
-    );
+    const dot = el("span", { className: "dot" });
+    dot.style.cssText = "background:#f0a868";
+    const head = el("div", { className: "tgtdefhead" }, [
+      dot,
+      el("span", { className: "nm", textContent: t.name }),
+      el("span", { className: "tslot", textContent: `MusicCtrl["${t.slot}"]` }),
+    ]);
+    const sub = el("div", {
+      className: "tgtdefsub",
+      textContent: `→ ${t.binding ?? "driver"} · ${t.combine} · [${t.outputRange[0]}, ${t.outputRange[1]}]`,
+    });
+    tlist.append(el("div", { className: "tcont tgtdef" }, [head, sub]));
   }
-  const right = el("div", { className: "right" }, [el("div", { className: "lbl", textContent: "Targets in this rig" }), tlist]);
-  return el("div", { className: "body" }, [left, right]);
+  body.append(tlist);
+  return body;
 }
 
 // ---- footer ----------------------------------------------------------------
