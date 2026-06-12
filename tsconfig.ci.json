@@ -1,0 +1,9 @@
+{
+  // CI typecheck without the proprietary SDK installed: everything EXCEPT the
+  // host file (src/extension.ts) — the only module that imports
+  // @ableton-extensions/sdk. The pure logic (blender/routing), the webview, and
+  // the build scripts all typecheck SDK-free. The full `npm run typecheck` (incl.
+  // extension.ts) runs locally, where the SDK is present.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/extension.ts"]
+}
