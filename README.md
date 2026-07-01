@@ -17,8 +17,29 @@ geometry read those properties through drivers you wire once per rig.
 > built and **run end-to-end in real Live 12 + Blender 5.1**. See
 > **[DESIGN.md](DESIGN.md)** for the full spec and build order.
 >
-> **Private for now** (`github.com/ecarter/ableton-blender`) — going public
+> **Private for now** (`github.com/dnvsfn/ableton-blender`) — going public
 > shortly; watch the Discord for the release.
+
+## The router dialog
+
+Right-clicking a time selection in Live opens the three-tab dialog. The header
+(cube + grid) is live WebGL; every panel below is native WKWebView.
+
+**Tracks & sources** — every track in the window as a card. Expand a track with
+the ▸ caret to split it into per-pitch lanes (kick, snare, hats each their own
+source); note meters are color-coded to the track.
+
+![Tracks & sources tab](docs/screenshots/01-tracks-sources.png)
+
+**Patch targets** — the patchbay. Drag a cable from a source jack to a rig
+target (or click source then target); a target's ✎ shapes that route.
+
+![Patch targets tab](docs/screenshots/02-patch-targets.png)
+
+**Rig presets** — pick the rig (a named set of animation targets) and review its
+slots, bindings, combine modes, and output ranges.
+
+![Rig presets tab](docs/screenshots/03-rig-presets.png)
 
 ## Why
 
