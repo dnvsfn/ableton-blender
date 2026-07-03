@@ -1,6 +1,10 @@
 {
   "name": "ableton-blender",
   "version": "0.1.0",
+  "description": "Ableton Live 12 extension + Blender add-on: export arrangement MIDI, tempo, and cue points to JSON and drive a Blender animation from the music itself. Built on the official Extensions SDK.",
+  "author": "E. T. Carter <hi@ecarter.me>",
+  "license": "MIT",
+  "repository": "github:dnvsfn/ableton-blender",
   "private": true,
   "type": "module",
   "main": "dist/extension.js",
