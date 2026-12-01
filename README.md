@@ -1,5 +1,7 @@
 # Ableton → Blender
 
+![The Sync to Blender dialog: tracks split into per-pitch sources, ready to export](docs/screenshot.jpg)
+
 An Ableton Live extension (Extensions SDK 1.0.0-beta) + Blender add-on that
 drive a Blender animation **from the music itself** — note onsets, velocities,
 pitch, tempo, and cue points read straight from the **source of truth (the
