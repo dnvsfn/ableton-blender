@@ -13,14 +13,11 @@ by a *rig*) through **routes** that carry per-route shaping. The Blender add-on
 bakes each target onto a custom property of a `MusicCtrl` empty; your shaders /
 geometry read those properties through drivers you wire once per rig.
 
-> **Status (2026-06-09): v6.1, verified live — publishing soon.** Schema v3
+> **Status: v6.1, verified live on 2026-06-09.** Schema v3
 > (sources/targets/routes), the **v6.1 three-tab router dialog** (*Tracks &
 > sources · Patch targets · Rig presets*), and the Blender auto-sync add-on are
 > built and **run end-to-end in real Live 12 + Blender 5.1**. See
 > **[DESIGN.md](DESIGN.md)** for the full spec and build order.
->
-> **Private for now** (`github.com/dnvsfn/ableton-blender`) — going public
-> shortly; watch the Discord for the release.
 
 ## The router dialog
 
