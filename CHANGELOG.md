@@ -31,4 +31,4 @@ The initial feature set — built and verified end-to-end in real Live 12 + Blen
 - **43 unit tests** over the routing + export logic; CI runs the SDK-free
   typecheck + tests.
 
-[Unreleased]: https://github.com/ecarter/ableton-blender/commits/main
+[Unreleased]: https://github.com/dnvsfn/ableton-blender/commits/main
