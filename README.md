@@ -154,3 +154,7 @@ npx tsx build-sample.ts    # → blender/sample-export.json (regenerate the fixt
 - `blender/ableton_blender_sync.py` — the Blender auto-sync add-on (schema v3).
 - `blender/import_live_export.py` — **legacy** v1 one-shot importer (schema v1,
   1:1 track→channel); superseded by the add-on, kept for reference.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
