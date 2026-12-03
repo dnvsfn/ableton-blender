@@ -340,7 +340,7 @@ function tracksBody(): HTMLElement {
   }
   const tip = el("div", { className: "tip" }, [
     el("div", { textContent: "expand a track (▸) to split it by pitch" }),
-    el("div", { textContent: "Tip — split a multi-pitch track to drive each drum/note independently; ✕ removes a source from the export." }),
+    el("div", { textContent: "Tip: split a multi-pitch track to drive each drum/note independently; ✕ removes a source from the export." }),
   ]);
   return el("div", { className: "body single" }, [list, tip]);
 }
@@ -467,7 +467,7 @@ function shapingFields(r: Route, tgt: Target | undefined): HTMLElement[] {
   const hi = el("input", { type: "number", className: "num", value: String(tgt?.outputRange[1] ?? 1), step: "0.05" });
   const rangerow = el("div", { className: "rangerow" }, [
     lo,
-    el("span", { className: "dash", textContent: "—" }),
+    el("span", { className: "dash", textContent: "to" }),
     hi,
     el("span", { className: "hint", textContent: tgt?.binding ? `→ ${tgt.binding}` : "" }),
   ]);
@@ -583,7 +583,7 @@ function closePopover(): void {
 }
 
 function polyLabel(p: Polyphony): string {
-  return p === "max" ? "Max — one envelope" : p === "sum" ? "Sum — stacked" : "Count — density";
+  return p === "max" ? "Max: one envelope" : p === "sum" ? "Sum: stacked" : "Count: density";
 }
 
 function field(label: string, control: Node): HTMLElement {
@@ -665,7 +665,7 @@ function patchbay(): SVGElement {
     path.setAttribute("class", "cable" + (idx === state.sel ? " sel" : ""));
     (path as SVGElement).style.cssText = `cursor:pointer;color:${cc}`;
     const tt = svgEl("title", {});
-    tt.textContent = `${srcLabel(r.source)} → ${r.target} — click the target ✎ to edit · double-click to remove`;
+    tt.textContent = `${srcLabel(r.source)} → ${r.target}: click the target ✎ to edit · double-click to remove`;
     path.appendChild(tt);
     path.addEventListener("click", () => {
       state.sel = idx; // cable click selects only — the popover opens from the edit icon
@@ -1015,7 +1015,7 @@ function changeRig(id: string): void {
   const before = state.routes.length;
   state.routes = state.routes.filter((r) => names.has(r.target));
   if (state.routes.length !== before) {
-    state.warnings = [...state.warnings, `Switched rig to "${rg.name}" — ${before - state.routes.length} route(s) to removed targets were dropped.`];
+    state.warnings = [...state.warnings, `Switched rig to "${rg.name}": ${before - state.routes.length} route(s) to removed targets were dropped.`];
   }
   state.sel = -1;
   render();

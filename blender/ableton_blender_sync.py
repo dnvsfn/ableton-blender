@@ -385,7 +385,7 @@ class ABX_OT_toggle_autosync(bpy.types.Operator):
         if props.autosync:
             if not bpy.app.timers.is_registered(_watch):
                 bpy.app.timers.register(_watch, first_interval=0.2)
-            props.status = "auto-sync ON — watching for changes"
+            props.status = "auto-sync ON, watching for changes"
         else:
             props.status = "auto-sync off"
         return {"FINISHED"}

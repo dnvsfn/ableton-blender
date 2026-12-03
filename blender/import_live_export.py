@@ -182,7 +182,7 @@ def main():
 
     scene.frame_start = frame_start
     scene.frame_end = max(scene.frame_end, frame_end)
-    print(f"[ableton-blender] done — drive shaders from {cfg['empty']}[\"<track>\"]")
+    print(f"[ableton-blender] done: drive shaders from {cfg['empty']}[\"<track>\"]")
 
 
 if __name__ == "__main__":

@@ -190,7 +190,7 @@ function baseFor(
   const startBeat = num(sel.time_selection_start);
   const endBeat = num(sel.time_selection_end);
   if (!(endBeat > startBeat)) {
-    console.error(`[${ID}] empty time selection — nothing to export`);
+    console.error(`[${ID}] empty time selection, nothing to export`);
     return null;
   }
   const opts: BuildExportOptions = {
@@ -244,7 +244,7 @@ async function writeExport(dir: string, stem: string, exp: unknown): Promise<str
 
 export function activate(activation: ActivationContext) {
   const context = initialize(activation, "1.0.0");
-  console.info(`[${ID}] activate() ran — registering Export/Re-export to Blender`);
+  console.info(`[${ID}] activate() ran, registering Export/Re-export to Blender`);
 
   // --- full router dialog ---------------------------------------------------
   context.commands.registerCommand(`${ID}.export`, (arg: unknown) => {
@@ -292,7 +292,7 @@ export function activate(activation: ActivationContext) {
         const dir = await storageDir(context);
         const saved = await loadSavedConfig(dir);
         if (!saved) {
-          console.error(`[${ID}] no saved routing — run "Export timing for Blender animation…" first`);
+          console.error(`[${ID}] no saved routing; run "Export timing for Blender animation…" first`);
           return;
         }
         const built = baseFor(context, arg as ArrangementSelection);
@@ -300,7 +300,7 @@ export function activate(activation: ActivationContext) {
 
         const exp = applyRouting(built.base, saved);
         const outPath = await writeExport(dir, DEFAULT_FILENAME, exp);
-        console.info(`[${ID}] re-export — ${summarizeV3(exp)}\n[${ID}] wrote ${outPath}`);
+        console.info(`[${ID}] re-export: ${summarizeV3(exp)}\n[${ID}] wrote ${outPath}`);
         exp.warnings.forEach((w) => console.warn(`[${ID}] ${w}`));
       } catch (err) {
         console.error(`[${ID}] re-export failed:`, err);

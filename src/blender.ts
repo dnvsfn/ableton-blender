@@ -299,7 +299,7 @@ export function summarize(exp: BlenderExport): string {
     : "?";
   return (
     `${exp.noteCountTotal} notes across ${midi} MIDI track(s), ` +
-    `${exp.cuePoints.length} cue(s) — ${bars} bars / ` +
+    `${exp.cuePoints.length} cue(s), ${bars} bars / ` +
     `${exp.meta.window.durSec.toFixed(1)}s @ ${exp.meta.bpm} BPM`
   );
 }

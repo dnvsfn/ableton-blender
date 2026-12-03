@@ -507,7 +507,7 @@ export function summarizeV3(exp: BlenderExportV3): string {
     : "?";
   return (
     `${exp.routes.length} route(s): ${exp.sources.length} source(s) → ` +
-    `${exp.targets.length} target(s), ${exp.cuePoints.length} cue(s) — ` +
+    `${exp.targets.length} target(s), ${exp.cuePoints.length} cue(s), ` +
     `${bars} bars / ${exp.meta.window.durSec.toFixed(1)}s @ ${exp.meta.bpm} BPM`
   );
 }

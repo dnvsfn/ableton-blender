@@ -62,4 +62,4 @@ const exp = applyRouting(base, {
 });
 
 fs.writeFileSync("blender/sample-export.json", JSON.stringify(exp, null, 2) + "\n");
-console.log(`wrote blender/sample-export.json — ${exp.sources.length} sources, ${exp.routes.length} routes, ${exp.targets.length} targets`);
+console.log(`wrote blender/sample-export.json: ${exp.sources.length} sources, ${exp.routes.length} routes, ${exp.targets.length} targets`);

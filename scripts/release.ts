@@ -61,7 +61,7 @@ function nextVersion(current: string, how: string): string {
   if (how === "major") return `${maj! + 1}.0.0`;
   if (how === "minor") return `${maj!}.${min! + 1}.0`;
   if (how === "patch") return `${maj!}.${min!}.${pat! + 1}`;
-  die(`unknown bump "${how}" — use patch | minor | major | x.y.z`);
+  die(`unknown bump "${how}"; use patch | minor | major | x.y.z`);
 }
 
 const CHANGELOG = "CHANGELOG.md";
@@ -88,7 +88,7 @@ if (args.includes("--preview")) {
   const ver = nextVersion(cur, bump);
   const md = fs.readFileSync(CHANGELOG, "utf8");
   const n = unreleasedNotes(md);
-  if (!n) die("CHANGELOG.md [Unreleased] is empty — nothing to preview");
+  if (!n) die("CHANGELOG.md [Unreleased] is empty, nothing to preview");
   console.log(
     `${C.dim}Would release ${cur} → ${C.bold}${ver}${C.reset}${C.dim} as ${C.bold}v${ver} - ${today()}${C.reset}`,
   );
@@ -100,9 +100,9 @@ if (args.includes("--preview")) {
 step("Checking preconditions");
 const branch = capture("git rev-parse --abbrev-ref HEAD");
 if (branch !== "main") die(`must release from main (on "${branch}")`);
-if (capture("git status --porcelain")) die("working tree is dirty — commit or stash first");
-if (!fs.existsSync("vendor")) die("vendor/ (proprietary SDK + CLI) missing — can't package; see README 'Getting the SDK'");
-if (!tryCapture("gh auth status")) die("GitHub CLI not authenticated — run `gh auth login`");
+if (capture("git status --porcelain")) die("working tree is dirty; commit or stash first");
+if (!fs.existsSync("vendor")) die("vendor/ (proprietary SDK + CLI) missing, can't package; see README 'Getting the SDK'");
+if (!tryCapture("gh auth status")) die("GitHub CLI not authenticated; run `gh auth login`");
 ok(`on main, clean tree, vendor present, gh authed`);
 
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
@@ -115,11 +115,11 @@ info(`current ${pkg.version} → ${C.bold}${version}${C.reset}${C.dim} (${tag})`
 // --- Changelog notes --------------------------------------------------------
 step("Reading CHANGELOG.md");
 if (!fs.existsSync(CHANGELOG))
-  die("CHANGELOG.md missing — create it (Keep a Changelog format) before releasing");
+  die("CHANGELOG.md missing; create it (Keep a Changelog format) before releasing");
 const prevVersion: string = pkg.version;
 const changelogOrig = fs.readFileSync(CHANGELOG, "utf8");
 const notes = unreleasedNotes(changelogOrig);
-if (!notes) die("CHANGELOG.md [Unreleased] section is empty — add notes there before releasing");
+if (!notes) die("CHANGELOG.md [Unreleased] section is empty; add notes there before releasing");
 ok(`release notes ready (${notes.split("\n").filter((l) => l.startsWith("- ")).length} entries)`);
 
 // --- Quality gates ----------------------------------------------------------
@@ -129,7 +129,7 @@ run("npm test");
 ok("typecheck + tests pass");
 
 if (dryRun) {
-  step("Dry run — building without publishing");
+  step("Dry run: building without publishing");
   run("npm run build");
   console.log(`\n${C.dim}--- release notes (from CHANGELOG.md [Unreleased]) ---${C.reset}\n${notes}`);
   console.log(`\n${C.green}${C.bold}Dry run OK.${C.reset} Would release ${C.bold}${tag}${C.reset}: promote CHANGELOG, bump versions, package .ablx, commit, tag, push, gh release.`);
@@ -165,7 +165,7 @@ run("git add package.json manifest.json package-lock.json CHANGELOG.md");
 if (capture("git diff --cached --name-only")) {
   run(`git commit -m "release: ${tag}"`);
 } else {
-  info("version unchanged — tagging the current HEAD"); // e.g. the first release at the current version
+  info("version unchanged, tagging the current HEAD"); // e.g. the first release at the current version
 }
 run(`git tag -a ${tag} -m "${manifest.name} ${tag}"`);
 run("git push origin main");
