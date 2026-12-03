@@ -78,9 +78,9 @@ the grid and every element becomes its own clean, named driver channel.
 
 ## Example
 
-[`examples/`](examples/) is a full round-trip: a Live set, its schema-v3 export,
-and a Blender scene driven by it — a glowing icosphere whose emission, hue, spin,
-and camera shake all come from the MIDI. See [`examples/README.md`](examples/README.md);
+[`examples/`](examples/) has a schema-v3 export and a Blender scene driven by it
+(a glowing icosphere whose emission, hue, spin, and camera shake come from the
+export), plus a small Live set to try the export on. See [`examples/README.md`](examples/README.md);
 `examples/basic example.mp4` is a 16 s render of it.
 
 ## Route shaping

@@ -1,16 +1,18 @@
 # Example — "basic example"
 
-A minimal end-to-end demo of the whole pipeline: an Ableton set, the JSON it
-exports, and a Blender scene driven by it.
+A minimal demo of the pipeline: an exported JSON and a Blender scene driven by
+it, plus a small Ableton set to try the export on.
 
 | File | What it is |
 | --- | --- |
-| `basic example Project/basic example.als` | The Ableton Live set (122/120 BPM, an Instrument Rack + a Serum track). |
-| `basic example.json` | A schema-v3 export from that set (the router's output — what `latest.json` looks like). |
+| `basic example Project/basic example.als` | A small Live set to export from: 120 BPM, one 808 Core Kit track with a one-bar clip. It uses only Live's Core Library. |
+| `basic example.json` | A schema-v3 export (the router's output — what `latest.json` looks like). It came from a different set, one with an Instrument Rack and a Serum 2 track, which is not included. |
 | `basic example.blend` | A Blender scene whose objects are driven by the baked channels. |
 | `basic example.mp4` | A 16 s render of the scene — what the export drives (visual only, no audio). |
 
 ## The routing (as exported)
+
+The track names are from the set that `basic example.json` was exported from.
 
 | Source | → Target | Mode |
 | --- | --- | --- |
@@ -42,8 +44,8 @@ Glow comes from emission + a compositor Bloom node.
    `basic example.json`, leave **Empty** = `MusicCtrl`, hit **Sync now**.
 4. Press play — the jelly pulses/glows/colours in time with the music.
 
-To regenerate `basic example.json` yourself: in Live, select the arrangement
-region, right-click → **Export timing for Blender animation…**, wire the routes,
+To export your own JSON: in Live, open `basic example.als` (or any set), select
+the arrangement region, right-click → **Export timing for Blender animation…**, wire the routes,
 **Export**. Then **Auto-sync** in Blender re-bakes on every export.
 
 ## Render it (headless)
